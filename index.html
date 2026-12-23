@@ -13,7 +13,7 @@ button.go{background:var(--a);color:#1b1b00;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:3px 5px;text-align:left;border-bottom:1px solid var(--line)}
 .p0{color:var(--p0);font-weight:700}.p1{color:var(--p1);font-weight:700}.mut{color:var(--mut)}.code{font-size:32px;letter-spacing:6px;color:var(--a)}
 </style></head><body><main><h1>Draft Night</h1><div id="app"></div></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 /* SQUADS: "Name|position|rating". G=keeper D=defender M=midfielder A=attacker.
    Ratings are made-up game values, so edit them however you like. */
@@ -55,6 +55,44 @@ const THEMES={
 "Middlesbrough 2005/06":"Schwarzer|G|81;Parnaby|D|70;Southgate|D|79;Riggott|D|74;Queudrue|D|75;Mendieta|M|79;Boateng|M|78;Downing|M|78;Viduka|A|81;Yakubu|A|81;Hasselbaink|A|80",
 "Burnley 2017/18":"Pope|G|81;Lowton|D|74;Tarkowski|D|80;Mee|D|78;Ward|D|73;Defour|M|77;Cork|M|76;Brady|M|74;Wood|A|78;Barnes|A|76;Vydra|A|73"}};
 
+/* Sends messages through a public MQTT relay, so no direct device-to-device link is needed. */
+const RELAY=window.DRAFT_RELAY||"wss://broker.emqx.io:8084/mqtt";
+window.Peer=class{
+  constructor(id){
+    this.id=id||"guest-"+Math.random().toString(36).slice(2,12);this.h={};this.cs={};
+    this.m=mqtt.connect(RELAY,{keepalive:20,connectTimeout:10000,will:{topic:"draftnight-v2/gone/"+this.id,payload:"1",qos:1}});
+    let opened=false;
+    this.m.on("connect",()=>this.m.subscribe("draftnight-v2/to/"+this.id,{qos:1},()=>{if(!opened){opened=true;this.h.open&&this.h.open()}}));
+    this.m.on("error",()=>this.fail("relay-error"));
+    this.slow=setTimeout(()=>{if(!opened)this.fail("cannot-reach-relay (try another network or turn off VPN/ad blocker)")},15000);
+    this.m.on("message",(topic,raw)=>{
+      const part=topic.split("/");
+      if(part[1]==="gone"){const c=this.cs[part[2]];if(c){delete this.cs[part[2]];c.open=false;c.h.close&&c.h.close()}return}
+      let msg;try{msg=JSON.parse(raw)}catch(e){return}
+      let c=this.cs[msg.from];
+      if(msg.k==="conn"){
+        if(!c){c=this.link(msg.from);c.open=true;this.h.connection&&this.h.connection(c)}
+        this.post(msg.from,{k:"ack"});
+      }else if(!c)return;
+      else if(msg.k==="ack"){if(!c.open){c.open=true;clearInterval(c.retry);c.h.open&&c.h.open()}}
+      else c.h.data&&c.h.data(msg.d);
+    });
+  }
+  on(k,f){this.h[k]=f}
+  fail(type){this.h.error&&this.h.error({type})}
+  post(to,msg){this.m.publish("draftnight-v2/to/"+to,JSON.stringify({...msg,from:this.id}),{qos:1})}
+  link(other){
+    const me=this,c=this.cs[other]={open:false,h:{},on(k,f){this.h[k]=f},send(d){me.post(other,{k:"data",d})}};
+    this.m.subscribe("draftnight-v2/gone/"+other,{qos:1});
+    return c;
+  }
+  connect(other){
+    const c=this.link(other);let tries=0;
+    const knock=()=>{if(++tries>6){clearInterval(c.retry);this.fail("peer-unavailable");return}this.post(other,{k:"conn"})};
+    knock();c.retry=setInterval(knock,2000);
+    return c;
+  }
+};
 const SLOTS=["G","D","D","D","D","M","M","M","A","A","A"],BOOST={"Invincible sides":6,"Cult heroes":-5},POS={G:"Keeper",D:"Defender",M:"Midfielder",A:"Attacker"};
 const CLUBS=[["Arsenal",85],["Man City",85],["Liverpool",83],["Chelsea",81],["Aston Villa",80],["Newcastle",79],["Man United",79],["Tottenham",78],["Brighton",77],["Forest",76],["Bournemouth",76],["Brentford",75],["Crystal Palace",76],["Everton",75],["Fulham",75],["West Ham",74],["Wolves",72],["Leeds",72]];
 const EURO=[["Real Madrid",86],["Barcelona",85],["Bayern",86],["PSG",86],["Inter",83],["Atlético",82],["Dortmund",80],["Napoli",81],["Juventus",79],["Benfica",78],["Porto",77],["Ajax",75],["Celtic",73],["Club Brugge",74]];
@@ -182,7 +220,7 @@ function act(a){
   apply(S,mode==="local"?a.seat:0,a);sync();
 }
 const myName=()=>($("name")&&$("name").value.trim().slice(0,16))||"";
-function online(){if(window.Peer)return true;note="The connection library didn't load. Check your internet or ad blocker.";render();return false}
+function online(){if(window.mqtt)return true;note="The connection library didn't load. Check your internet or ad blocker.";render();return false}
 function host(theme,name,resume){
   if(!online())return;
   mode="host";me=0;code=resume?resume.code:Array.from({length:5},()=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[rnd(31)]).join("");
@@ -212,7 +250,7 @@ function join(c,name){
     conn.on("data",d=>{S=d.S;note="";render()});
     conn.on("close",()=>{note="Lost the host. Refresh and join again with the same code.";render()});
   });
-  peer.on("error",e=>{mode=null;note=e.type==="peer-unavailable"?"No room with that code. Check it with your friend.":"Connection problem: "+e.type;render()});
+  peer.on("error",e=>{mode=null;note=e.type==="peer-unavailable"?"No answer from that room. Check the code, and that the host still has the game open.":"Connection problem: "+e.type;render()});
 }
 
 /* ---------- screens ---------- */
