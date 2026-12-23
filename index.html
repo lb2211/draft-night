@@ -12,7 +12,8 @@ button.go{background:var(--a);color:#1b1b00;font-weight:700}
 .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.players button{text-align:left}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:3px 5px;text-align:left;border-bottom:1px solid var(--line)}
 .p0{color:var(--p0);font-weight:700}.p1{color:var(--p1);font-weight:700}.mut{color:var(--mut)}.code{font-size:32px;letter-spacing:6px;color:var(--a)}
-</style></head><body><main><h1>Draft Night <small class="mut">v6</small></h1><div id="app"></div></main>
+.pitch{background:repeating-linear-gradient(#1f6b39 0 40px,#1c6134 40px 80px);border-radius:8px;padding:8px 2px;margin-top:6px}.row{display:flex;justify-content:space-evenly;margin:8px 0;min-height:66px}.man{width:19%;text-align:center;font-size:12px;line-height:1.2;overflow-wrap:anywhere}.man svg{display:block;margin:auto}.empty{align-self:center;opacity:.5}
+</style></head><body><main><h1>Draft Night <small class="mut">v8</small></h1><div id="app"></div></main>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 /* SQUADS: "Name|position|rating". G=keeper D=defender M=midfielder A=attacker.
@@ -80,6 +81,10 @@ const MORE={
 "Man United 2021/22":"De Gea|G|84;Wan-Bissaka|D|78;Varane|D|83;Maguire|D|79;Luke Shaw|D|79;McTominay|M|78;Fred|M|78;Bruno Fernandes|M|86;Ronaldo|A|88;Rashford|A|80;Sancho|A|80",
 "Brighton 2022/23":"Jason Steele|G|75;Veltman|D|77;Dunk|D|81;Colwill|D|78;Estupiñán|D|81;Caicedo|M|83;Mac Allister|M|83;Gross|M|81;Mitoma|A|83;March|A|80;Ferguson (Evan)|A|77"},
 "La Liga":{
+"Barcelona 2010/11":"Valdés|G|84;Dani Alves|D|87;Piqué|D|87;Puyol|D|87;Abidal|D|83;Busquets|M|85;Xavi|M|93;Iniesta|M|92;Messi|A|96;David Villa|A|88;Pedro|A|84",
+"Real Madrid 2011/12":"Casillas|G|89;Arbeloa|D|80;Ramos|D|86;Pepe|D|86;Marcelo|D|85;Xabi Alonso|M|88;Khedira|M|82;Özil|M|89;Ronaldo|A|95;Benzema|A|85;Higuaín|A|85",
+"Athletic Club 2011/12":"Iraizoz|G|77;Iraola|D|80;Javi Martínez|D|84;Amorebieta|D|77;Aurtenetxe|D|74;Iturraspe|M|78;Ander Herrera|M|81;De Marcos|M|78;Muniain|A|82;Llorente (Fernando)|A|85;Susaeta|A|79",
+"Valencia 2011/12":"Guaita|G|80;Barragán|D|74;Rami|D|82;Víctor Ruiz|D|77;Jordi Alba|D|83;Albelda|M|78;Parejo|M|79;Feghouli|M|80;Soldado|A|84;Jonas|A|82;Piatti|A|76",
 "Valencia 2003/04":"Cañizares|G|85;Curro Torres|D|76;Ayala|D|87;Pellegrino|D|80;Carboni|D|78;Albelda|M|82;Baraja|M|84;Vicente|M|85;Rufete|M|78;Aimar|A|85;Mista|A|81",
 "Real Madrid 2002/03":"Casillas|G|86;Salgado|D|80;Hierro|D|83;Helguera|D|81;Roberto Carlos|D|89;Makélélé|M|87;Zidane|M|94;Figo|M|90;Raúl|A|90;Ronaldo Nazário|A|92;Guti|A|81",
 "Deportivo 1999/2000":"Songo'o|G|80;Manuel Pablo|D|77;Naybet|D|82;Donato|D|78;Romero (Enrique)|D|76;Mauro Silva|M|84;Flávio Conceição|M|81;Djalminha|M|85;Fran|M|82;Makaay|A|85;Pauleta|A|81",
@@ -167,7 +172,7 @@ window.Peer=class{
     return c;
   }
 };
-const SLOTS=["G","D","D","D","D","M","M","M","A","A","A"],BOOST={"Invincible sides":6,"Cult heroes":-5},POS={G:"Keeper",D:"Defender",M:"Midfielder",A:"Attacker"};
+const BOOST={"Invincible sides":6,"Cult heroes":-5},POS={G:"Keeper",D:"Defender",M:"Midfielder",A:"Attacker"};
 const CLUBS=[["Arsenal",85],["Man City",85],["Liverpool",83],["Chelsea",81],["Aston Villa",80],["Newcastle",79],["Man United",79],["Tottenham",78],["Brighton",77],["Forest",76],["Bournemouth",76],["Brentford",75],["Crystal Palace",76],["Everton",75],["Fulham",75],["West Ham",74],["Wolves",72],["Leeds",72]];
 const EURO=[["Real Madrid",86],["Barcelona",85],["Bayern",86],["PSG",86],["Inter",83],["Atlético",82],["Dortmund",80],["Napoli",81],["Juventus",79],["Benfica",78],["Porto",77],["Ajax",75],["Celtic",73],["Club Brugge",74]];
 const MINOR=["Plymouth","Wrexham","Stockport","Reading","Luton","Hull","Derby","Barnsley","Wigan","Bolton","Oxford","Exeter"];
@@ -206,37 +211,57 @@ function wirePicker(id,buttons){
   const update=()=>{
     const custom=$(id).value==="custom",n=matching($(id+"-league").value,$(id+"-era").value).length;
     $(id+"-custom").style.display=custom?"":"none";
-    $(id+"-count").textContent=n+" squads"+(n<6?": too few, widen your choice":n<11?": some will repeat":"");
-    for(const b of buttons)$(b).disabled=custom&&n<6;
+    $(id+"-count").textContent=n+" squads"+(n<3?": too few, widen your choice":n<11?": some will repeat":"");
+    for(const b of buttons)$(b).disabled=custom&&n<3;
   };
   for(const x of[id,id+"-league",id+"-era"])$(x).onchange=update;
   update();
 }
 const chosen=id=>$(id).value==="custom"?$(id+"-league").value+" · "+$(id+"-era").value:$(id).value;
 
+/* ---------- formations, managers, shirts ---------- */
+// name: [defenders, midfielders, attackers, attack modifier, defence modifier]
+const FORMS={"4-3-3":[4,3,3,.5,0],"4-4-2":[4,4,2,0,0],"4-2-3-1":[4,5,1,-.5,1],"3-5-2":[3,5,2,.5,-.5],"3-4-3":[3,4,3,1.5,-1.5],"5-3-2":[5,3,2,-1,1.5]};
+const slotsFor=f=>{const[d,m,a]=FORMS[f];return["G",...Array(d).fill("D"),...Array(m).fill("M"),...Array(a).fill("A")]};
+const slotsOf=(s,i)=>slotsFor(s.form[i]||"4-3-3");
+// [name, attack, defence, favourite formation]
+const BOSSES=[["Alex Ferguson",2.5,1.5,"4-4-2"],["Arsène Wenger",2.5,.5,"4-4-2"],["Pep Guardiola",3,1,"4-3-3"],["José Mourinho",.5,3,"4-2-3-1"],["Jürgen Klopp",2.5,1,"4-3-3"],
+["Carlo Ancelotti",2,1.5,"4-3-3"],["Diego Simeone",0,3,"4-4-2"],["Antonio Conte",1,2.5,"3-5-2"],["Zinedine Zidane",2,1,"4-3-3"],["Marcello Lippi",1,2,"4-4-2"],
+["Claudio Ranieri",1,1.5,"4-4-2"],["Rafa Benítez",.5,2.5,"4-2-3-1"],["David Moyes",0,2,"4-2-3-1"],["Sam Allardyce",0,2,"5-3-2"],["Tony Pulis",-.5,2.5,"4-4-2"],
+["Harry Redknapp",2,0,"4-4-2"],["Ian Holloway",2.5,-1,"4-3-3"],["Xabi Alonso",2,1.5,"3-4-3"],["Mikel Arteta",1.5,2,"4-3-3"],["Unai Emery",1.5,1.5,"4-2-3-1"]];
+const boss=n=>BOSSES.find(b=>b[0]===n);
+const KIT=[["AC Milan","#c8102e","#111"],["Arsenal","#db0007","#fff"],["Aston Villa","#670e36","#95bfe5"],["Athletic","#ee2523","#fff"],["Atlético","#cb3524","#fff"],["Barcelona","#a50044","#004d98"],["Bayern","#dc052d","#fff"],["Blackburn","#009ee0","#fff"],["Blackpool","#f68712","#fff"],["Bolton","#fff","#263c7e"],["Brighton","#0057b8","#fff"],["Burnley","#6c1d45","#99d6ea"],["Chelsea","#034694","#fff"],["Deportivo","#1c5ba8","#fff"],["Dortmund","#fde100","#111"],["Everton","#003399","#fff"],["Fulham","#fff","#111"],["Hull","#f5a12d","#111"],["Inter","#0068a8","#111"],["Juventus","#fff","#111"],["Lazio","#87d8f7","#fff"],["Leeds","#fff","#1d428a"],["Leicester","#003090","#fdbe11"],["Leverkusen","#e32221","#111"],["Lille","#e01e13","#20325f"],["Liverpool","#c8102e","#f6eb61"],["Lyon","#fff","#14387f"],["Man City","#6cabdd","#fff"],["Man United","#da291c","#111"],["Marseille","#fff","#2faee0"],["Middlesbrough","#e11b22","#fff"],["Monaco","#e30613","#fff"],["Montpellier","#1b2a56","#f58025"],["Napoli","#12a0d7","#fff"],["Newcastle","#241f20","#fff"],["PSG","#004170","#da291c"],["Parma","#fde100","#1b4094"],["Portsmouth","#001489","#fff"],["RB Leipzig","#fff","#dd0741"],["Real Madrid","#fff","#febe10"],["Roma","#8e1f2f","#f0bc42"],["Schalke","#004d9d","#fff"],["Sevilla","#fff","#d8001d"],["Southampton","#d71920","#fff"],["Stoke","#e03a3e","#fff"],["Swansea","#fff","#111"],["Tottenham","#fff","#132257"],["Valencia","#fff","#111"],["Werder","#1d9053","#fff"],["West Ham","#7a263a","#1bb1e7"],["Wigan","#1d59af","#fff"],["Wolfsburg","#65b32e","#fff"]];
+function shirt(p,size=34){
+  const[,a,b]=KIT.find(k=>p.from.startsWith(k[0]))||["","#777","#ddd"];
+  const ini=esc(p.n.replace(/\(.*\)/,"").trim().split(/\s+/).map(w=>w[0]).join("").slice(0,2));
+  return`<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4 3 10l4 9 4-2v19h18V17l4 2 4-9-10-6q-7 6-14 0z" fill="${a}" stroke="${b}" stroke-width="2.5"/><text x="20" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${ini}</text></svg>`;
+}
+
 /* ---------- rules (run on the host only) ---------- */
-const allowed=(p,slot)=>SLOTS[slot]!=="G"||p.p==="G";   // only keepers go in goal
-const canPick=(s,seat,p)=>!taken(s,p.n)&&openSlots(s,seat).some(k=>allowed(p,k));
+const allowed=(p,pos)=>pos!=="G"||p.p==="G";   // only keepers go in goal
+const canPick=(s,seat,p)=>!taken(s,p.n)&&openSlots(s,seat).some(k=>allowed(p,slotsOf(s,seat)[k]));
 // the round's squad, plus a stand-in keeper if you need one and none is left
 function options(s,seat){
   const list=squad(s.theme,roundOf(s)),open=openSlots(s,seat);
-  if(open.length===1&&SLOTS[open[0]]==="G"&&!list.some(p=>canPick(s,seat,p)))
+  if(open.length===1&&slotsOf(s,seat)[open[0]]==="G"&&!list.some(p=>canPick(s,seat,p)))
     list.push({n:"Academy keeper "+(seat+1),p:"G",r:65,from:"Youth team"});
   return list;
 }
 function newGame(theme,names){
   ensureTheme(theme);
   let rounds=[];while(rounds.length<11)rounds.push(...shuffle(Object.keys(THEMES[theme])));
-  return{theme,names,phase:"draft",rounds:rounds.slice(0,11),pick:0,teams:[[],[]],ready:[false,false]};
+  const bosses=shuffle(BOSSES.map(b=>b[0]));
+  return{theme,names,phase:"setup",form:[null,null],mgr:[null,null],bossOffers:[bosses.slice(0,3),bosses.slice(3,6)],rounds:rounds.slice(0,11),pick:0,teams:[[],[]],ready:[false,false]};
 }
 const turnOf=s=>{const r=Math.floor(s.pick/2);return(r+s.pick)%2};
 const roundOf=s=>s.rounds[Math.floor(s.pick/2)];
 const taken=(s,n)=>s.teams.some(t=>t.some(p=>p.n===n));
-const openSlots=(s,seat)=>SLOTS.map((x,i)=>i).filter(i=>!s.teams[seat].some(p=>p.slot===i));
-const eff=p=>{const want=SLOTS[p.slot];return p.p===want?p.r:p.r-(want==="G"||p.p==="G"?30:8)};
-function strength(team){
-  const avg=g=>{const l=team.filter(p=>SLOTS[p.slot]===g);return l.reduce((a,p)=>a+eff(p),0)/l.length};
-  return{att:avg("A")*.7+avg("M")*.3,def:avg("D")*.5+avg("G")*.25+avg("M")*.25};
+const openSlots=(s,seat)=>slotsOf(s,seat).map((x,i)=>i).filter(i=>!s.teams[seat].some(p=>p.slot===i));
+const eff=p=>{const want=p.as;return p.p===want?p.r:p.r-(want==="G"||p.p==="G"?30:8)};
+function strength(s,i){
+  const team=s.teams[i],f=FORMS[s.form[i]],m=boss(s.mgr[i]),fit=m[3]===s.form[i]?1:0;
+  const avg=g=>{const l=team.filter(p=>p.as===g);return l.reduce((a,p)=>a+eff(p),0)/l.length};
+  return{att:avg("A")*.7+avg("M")*.3+f[3]+m[1]+fit-1,def:avg("D")*.5+avg("G")*.25+avg("M")*.25+f[4]+m[2]+fit-1};
 }
 function pois(l){let L=Math.exp(-l),k=0,p=1;do{k++;p*=Math.random()}while(p>L);return k-1}
 function match(a,b,homeAdv){return[pois(1.35*Math.exp((a.att-b.def)/17)*(homeAdv?1.12:1)),pois(1.35*Math.exp((b.att-a.def)/17))]}
@@ -244,15 +269,15 @@ function clubs(s){
   return[0,1].map(i=>({n:s.names[i]+" FC",seat:i})).concat(CLUBS.map(([n,r])=>side(s,n,r)));
 }
 const side=(s,n,r)=>({n,att:r+(BOOST[s.theme]||0),def:r+(BOOST[s.theme]||0)});
-const str=(s,c)=>c.seat!==undefined?strength(s.teams[c.seat]):c;
+const str=(s,c)=>c.seat!==undefined?strength(s,c.seat):c;
 function weighted(list,w){let t=list.reduce((a,p)=>a+w(p),0),x=Math.random()*t;for(const p of list){x-=w(p);if(x<=0)return p}return list[0]}
 function credit(s,seat,goals,against){
   const team=s.teams[seat],names=[];
-  for(const p of team){const k=seat+p.n;s.stats[k]=s.stats[k]||{n:p.n,seat,g:0,a:0,cs:0,apps:0};s.stats[k].apps++;if(SLOTS[p.slot]==="G"&&!against)s.stats[k].cs++}
+  for(const p of team){const k=seat+p.n;s.stats[k]=s.stats[k]||{n:p.n,seat,g:0,a:0,cs:0,apps:0};s.stats[k].apps++;if(p.as==="G"&&!against)s.stats[k].cs++}
   for(let i=0;i<goals;i++){
-    const sc=weighted(team,p=>({A:10,M:4,D:1,G:.01}[SLOTS[p.slot]])*Math.pow(eff(p)/80,6));
+    const sc=weighted(team,p=>({A:10,M:4,D:1,G:.01}[p.as])*Math.pow(eff(p)/80,6));
     s.stats[seat+sc.n].g++;names.push(sc.n);
-    if(Math.random()<.75){const as=weighted(team.filter(p=>p!==sc),p=>({A:5,M:8,D:3,G:.2}[SLOTS[p.slot]]));s.stats[seat+as.n].a++}
+    if(Math.random()<.75){const as=weighted(team.filter(p=>p!==sc),p=>({A:5,M:8,D:3,G:.2}[p.as]));s.stats[seat+as.n].a++}
   }
   return names;
 }
@@ -310,15 +335,19 @@ function finishSeason(s){
   playWeeks(s,19,38);
   const low=MINOR.map(n=>side(s,n,66));
   s.cups=[cup(s,"FA Cup",CLUBS.map(([n,r])=>side(s,n,r)).concat(low)),cup(s,"Champions League",EURO.map(([n,r])=>side(s,n,r)))];
-  const[x,y]=match(strength(s.teams[0]),strength(s.teams[1]));
+  const[x,y]=match(strength(s,0),strength(s,1));
   s.final={x,y,win:x>y?0:y>x?1:rnd(2),pens:x===y};
   s.phase="done";
 }
 function apply(s,seat,a){
-  if(a.t==="pick"&&s.phase==="draft"&&turnOf(s)===seat){
+  if(a.t==="setup"&&s.phase==="setup"&&!s.form[seat]){
+    if(!FORMS.hasOwnProperty(a.form)||!s.bossOffers[seat].includes(a.mgr))return;
+    s.form[seat]=a.form;s.mgr[seat]=a.mgr;
+    if(s.form[0]&&s.form[1])s.phase="draft";
+  }else if(a.t==="pick"&&s.phase==="draft"&&turnOf(s)===seat){
     const p=options(s,seat).find(p=>p.n===a.n);
-    if(!p||taken(s,p.n)||!openSlots(s,seat).includes(a.slot)||!allowed(p,a.slot))return;
-    s.teams[seat].push({...p,slot:a.slot});s.pick++;
+    if(!p||taken(s,p.n)||!openSlots(s,seat).includes(a.slot)||!allowed(p,slotsOf(s,seat)[a.slot]))return;
+    s.teams[seat].push({...p,slot:a.slot,as:slotsOf(s,seat)[a.slot]});s.pick++;
     if(s.pick===22)s.phase="teams";
   }else if(a.t==="ready"&&s.phase==="teams"){
     s.ready[seat]=true;if(s.ready[0]&&s.ready[1])startSeason(s);
@@ -326,15 +355,15 @@ function apply(s,seat,a){
     if(a.n===null)s.swaps[seat]="Kept the same team";
     else{
       const inn=s.offers[seat].find(p=>p.n===a.n),i=s.teams[seat].findIndex(p=>p.slot===a.slot);
-      if(!inn||i<0||!allowed(inn,a.slot))return;
-      s.swaps[seat]=`${inn.n} in, ${s.teams[seat][i].n} out`;s.teams[seat][i]={...inn,slot:a.slot};
+      if(!inn||i<0||!allowed(inn,s.teams[seat][i].as))return;
+      s.swaps[seat]=`${inn.n} in, ${s.teams[seat][i].n} out`;s.teams[seat][i]={...inn,slot:a.slot,as:s.teams[seat][i].as};
     }
     if(s.swaps[0]!==null&&s.swaps[1]!==null)finishSeason(s);
   }
 }
 
 /* ---------- connection ---------- */
-const save=()=>{try{if(mode==="host")localStorage.setItem("draftnight",JSON.stringify({code,S}))}catch(e){}};
+const save=()=>{try{if(mode==="host")localStorage.setItem("draftnight7",JSON.stringify({code,S}))}catch(e){}};
 const sync=()=>{save();if(conn&&conn.open)conn.send({S});render()};
 function act(a){
   if(mode==="guest"){if(conn&&conn.open)conn.send({a});return}
@@ -379,16 +408,20 @@ function join(c,name){
 /* ---------- screens ---------- */
 const who=i=>`<span class="p${i}">${esc(S.names[i])} FC</span>`;
 function teamCard(i){
-  return`<div class="card"><h2>${who(i)}</h2><table>${SLOTS.map((x,k)=>{const p=S.teams[i].find(p=>p.slot===k);
-    return`<tr><td class="mut">${x}</td><td>${p?esc(p.n)+(p.p!==x?" <span class='mut'>(out of position)</span>":""):"–"}</td><td class="mut">${p?esc(p.from):""}</td><td>${p?eff(p):""}</td></tr>`}).join("")}</table></div>`;
+  const slots=slotsOf(S,i);
+  const row=x=>`<div class="row">${slots.map((pos,k)=>{if(pos!==x)return"";const p=S.teams[i].find(p=>p.slot===k);
+    return p?`<div class="man" title="${esc(p.from)}">${shirt(p,40)}<div>${esc(p.n)}</div><small>${eff(p)}${p.p!==x?" ⚠":""}</small></div>`:`<div class="man empty">${x}</div>`}).join("")}</div>`;
+  return`<div class="card"><h2>${who(i)}</h2><div class="mut">${S.form[i]?esc(S.form[i])+" · "+esc(S.mgr[i]):"Choosing…"}</div><div class="pitch">${["A","M","D","G"].map(row).join("")}</div></div>`;
 }
 const seats=()=>mode==="local"?[0,1]:[me];
 function render(){
   if(S&&S.theme)ensureTheme(S.theme);
-  const app=$("app");let h=note?`<div class="card">${esc(note)}</div>`:"";
+  const app=$("app");
+  const held={};app.querySelectorAll("select[id]").forEach(e=>held[e.id]=e.value);
+  const restore=()=>app.querySelectorAll("select[id]").forEach(e=>{if([...e.options].some(o=>o.value===held[e.id]))e.value=held[e.id]});let h=note?`<div class="card">${esc(note)}</div>`:"";
   if(!S){
     if(!mode){
-      let old=null;try{old=JSON.parse(localStorage.getItem("draftnight"))}catch(e){}
+      let old=null;try{old=JSON.parse(localStorage.getItem("draftnight7"))}catch(e){}
       h+=`<div class="card"><p>Draft an XI each, then play a whole season against each other.</p>
       <input id="name" placeholder="Your name" maxlength="16"> ${picker("theme")}</div>
       <div class="card"><button class="go" id="create">Create a room</button> <button id="local">Play on one screen</button>${old&&old.S?` <button id="resume">Resume room ${esc(old.code)}</button>`:""}</div>
@@ -404,11 +437,18 @@ function render(){
     app.innerHTML=h;return;
   }
   if(mode==="host"&&!(conn&&conn.open))h+=`<div class="card">Send your friend this page and the code:<div class="code">${code}</div>${live?"✅ Your room is online. Waiting for them to join…":"⏳ Not online yet. Don't send the code until this changes."}</div>`;
-  if(S.phase==="draft"){
+  if(S.phase==="setup"){
+    h+=`<div class="cols">${[0,1].map(i=>{
+      if(S.form[i])return`<div class="card">${who(i)}: ${esc(S.form[i])}, managed by ${esc(S.mgr[i])}</div>`;
+      if(!seats().includes(i))return`<div class="card">${who(i)} is choosing…</div>`;
+      return`<div class="card"><h2>${who(i)}</h2><p>Formation<br><select id="form${i}">${Object.keys(FORMS).map(f=>`<option>${f}</option>`).join("")}</select></p>
+      <p>Manager<br><select id="mgr${i}">${S.bossOffers[i].map(n=>{const m=boss(n),word=v=>v>=2.5?"great":v>=1.5?"good":v>=.5?"fair":"poor";return`<option value="${esc(n)}">${esc(n)}: ${word(m[1])} attack, ${word(m[2])} defence, likes ${m[3]}</option>`}).join("")}</select></p>
+      <button class="go" data-setup="${i}">Confirm</button></div>`}).join("")}</div><div class="card mut">A manager gets a bonus in the formation they like.</div>`;
+  }else if(S.phase==="draft"){
     const t=turnOf(S),r=roundOf(S),mine=seats().includes(t);
-    h+=`<div class="card"><div class="mut">Round ${Math.floor(S.pick/2)+1} of 11 · ${esc(S.theme)}</div><h2>${esc(r)}</h2><p>${who(t)} to pick${mine?"":". Waiting…"}</p>`;
-    if(pending)h+=`<p>${esc(pending.n)} is a ${POS[pending.p].toLowerCase()} and that position is full. Play them where?</p>${openSlots(S,t).filter(k=>allowed(pending,k)).map(k=>SLOTS[k]).filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<button data-pos="${x}">${POS[x]}</button>`).join(" ")} <button data-pos="">Cancel</button>`;
-    else h+=`<div class="players">${options(S,t).map((p,i)=>`<button data-i="${i}" ${!mine||!canPick(S,t,p)?"disabled":""}><b>${esc(p.n)}</b><br><span class="mut">${POS[p.p]} · ${p.r}</span></button>`).join("")}</div>`;
+    h+=`<div class="card"><div class="mut">Round ${Math.floor(S.pick/2)+1} of 11 · ${esc(S.theme)}</div><h2>${esc(r)}</h2><p>${who(t)} to pick (${S.form[t]})${mine?"":". Waiting…"}</p>`;
+    if(pending)h+=`<p>${esc(pending.n)} is a ${POS[pending.p].toLowerCase()} and that position is full. Play them where?</p>${openSlots(S,t).map(k=>slotsOf(S,t)[k]).filter(x=>allowed(pending,x)).filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<button data-pos="${x}">${POS[x]}</button>`).join(" ")} <button data-pos="">Cancel</button>`;
+    else h+=`<div class="players">${options(S,t).map((p,i)=>`<button data-i="${i}" ${!mine||!canPick(S,t,p)?"disabled":""}>${shirt({...p,from:p.from})} <b>${esc(p.n)}</b><br><span class="mut">${POS[p.p]} · ${p.r}</span></button>`).join("")}</div>`;
     h+=`</div><div class="cols">${teamCard(0)}${teamCard(1)}</div>`;
   }else if(S.phase==="teams"){
     h+=`<div class="cols">${teamCard(0)}${teamCard(1)}</div><div class="card">${seats().map(i=>`<button class="go" data-ready="${i}" ${S.ready[i]?"disabled":""}>${esc(S.names[i])}: ${S.ready[i]?"ready":"start the season"}</button>`).join(" ")}</div>`;
@@ -418,22 +458,23 @@ function render(){
       if(S.swaps[i]!==null)return`<div class="card">${who(i)}: done</div>`;
       if(!seats().includes(i))return`<div class="card">${who(i)} is deciding…</div>`;
       return`<div class="card">${who(i)}<p><select id="in${i}">${S.offers[i].map(p=>`<option value="${esc(p.n)}">Sign ${esc(p.n)} (${p.p}, ${p.r}, ${esc(p.from)})</option>`).join("")}</select>
-      <select id="out${i}">${S.teams[i].slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${p.slot}">Drop ${esc(p.n)} (${SLOTS[p.slot]}, ${eff(p)})</option>`).join("")}</select></p>
+      <select id="out${i}">${S.teams[i].slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${p.slot}">Drop ${esc(p.n)} (${p.as}, ${eff(p)})</option>`).join("")}</select></p>
       <button class="go" data-swap="${i}">Make the swap</button> <button data-keep="${i}">Keep my team</button></div>`}).join("")+tableHtml(S.log[18].top);
   }else if(S.phase==="done"){
     const running=animate(19,38);
     h+=running!==null?running:results();
   }
-  app.innerHTML=h;
+  app.innerHTML=h;restore();
   if($("again"))wirePicker("next",["again"]);
   app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{
-    const t=turnOf(S),p=options(S,t)[+b.dataset.i],slot=openSlots(S,t).find(k=>SLOTS[k]===p.p);
+    const t=turnOf(S),p=options(S,t)[+b.dataset.i],slot=openSlots(S,t).find(k=>slotsOf(S,t)[k]===p.p);
     if(slot===undefined){pending=p;render()}else act({t:"pick",n:p.n,slot,seat:t});
   });
   app.querySelectorAll("[data-pos]").forEach(b=>b.onclick=()=>{
     const t=turnOf(S),p=pending,x=b.dataset.pos;pending=null;
-    if(x)act({t:"pick",n:p.n,slot:openSlots(S,t).find(k=>SLOTS[k]===x),seat:t});else render();
+    if(x)act({t:"pick",n:p.n,slot:openSlots(S,t).find(k=>slotsOf(S,t)[k]===x),seat:t});else render();
   });
+  app.querySelectorAll("[data-setup]").forEach(b=>b.onclick=()=>{const i=+b.dataset.setup;act({t:"setup",seat:i,form:$("form"+i).value,mgr:$("mgr"+i).value})});
   app.querySelectorAll("[data-ready]").forEach(b=>b.onclick=()=>act({t:"ready",seat:+b.dataset.ready}));
   app.querySelectorAll("[data-swap]").forEach(b=>b.onclick=()=>{const i=+b.dataset.swap;act({t:"swap",seat:i,n:$("in"+i).value,slot:+$("out"+i).value})});
   app.querySelectorAll("[data-keep]").forEach(b=>b.onclick=()=>act({t:"swap",seat:+b.dataset.keep,n:null}));
@@ -441,7 +482,7 @@ function render(){
     const i=+sel.id.slice(2),out=$("out"+i);
     sel.onchange=()=>{
       const p=S.offers[i].find(p=>p.n===sel.value);
-      for(const o of out.options)o.disabled=!allowed(p,+o.value);
+      for(const o of out.options)o.disabled=!allowed(p,slotsOf(S,i)[+o.value]);
       if(out.selectedOptions[0].disabled)out.value=[...out.options].find(o=>!o.disabled).value;
     };
     sel.onchange();
