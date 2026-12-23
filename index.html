@@ -12,7 +12,7 @@ button.go{background:var(--a);color:#1b1b00;font-weight:700}
 .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.players button{text-align:left}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:3px 5px;text-align:left;border-bottom:1px solid var(--line)}
 .p0{color:var(--p0);font-weight:700}.p1{color:var(--p1);font-weight:700}.mut{color:var(--mut)}.code{font-size:32px;letter-spacing:6px;color:var(--a)}
-</style></head><body><main><h1>Draft Night <small class="mut">v3</small></h1><div id="app"></div></main>
+</style></head><body><main><h1>Draft Night <small class="mut">v6</small></h1><div id="app"></div></main>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 /* SQUADS: "Name|position|rating". G=keeper D=defender M=midfielder A=attacker.
@@ -54,27 +54,99 @@ const THEMES={
 "West Ham 2006/07":"Green|G|78;Neill|D|75;Ferdinand|D|77;Upson|D|76;McCartney|D|73;Noble|M|74;Benayoun|M|80;Mullins|M|72;Tevez|A|85;Zamora|A|75;Harewood|A|74",
 "Middlesbrough 2005/06":"Schwarzer|G|81;Parnaby|D|70;Southgate|D|79;Riggott|D|74;Queudrue|D|75;Mendieta|M|79;Boateng|M|78;Downing|M|78;Viduka|A|81;Yakubu|A|81;Hasselbaink|A|80",
 "Burnley 2017/18":"Pope|G|81;Lowton|D|74;Tarkowski|D|80;Mee|D|78;Ward|D|73;Defour|M|77;Cork|M|76;Brady|M|74;Wood|A|78;Barnes|A|76;Vydra|A|73"}};
+const MORE={
+"Premier League":{
+"Blackburn 1994/95":"Flowers|G|82;Berg|D|79;Hendry|D|83;Le Saux|D|82;Kenna|D|75;Sherwood|M|82;Batty|M|81;Wilcox|M|77;Ripley|M|79;Shearer|A|92;Sutton|A|83",
+"Newcastle 1995/96":"Srníček|G|78;Warren Barton|D|77;Albert|D|80;Darren Peacock|D|76;Beresford|D|76;Lee|M|83;Batty|M|81;Beardsley|M|84;Ginola|A|86;Ferdinand (Les)|A|87;Asprilla|A|82",
+"Liverpool 1995/96":"David James|G|80;McAteer|D|78;Ruddock|D|76;Babb|D|77;Rob Jones|D|78;Barnes (John)|M|83;Redknapp|M|80;McManaman|M|86;Fowler|A|88;Collymore|A|83;Rush|A|80",
+"Chelsea 1997/98":"De Goey|G|78;Petrescu|D|80;Leboeuf|D|82;Duberry|D|74;Le Saux|D|81;Wise|M|80;Di Matteo|M|81;Poyet|M|82;Zola|A|89;Vialli|A|83;Flo|A|79",
+"Arsenal 1997/98":"Seaman|G|87;Dixon|D|81;Adams|D|87;Keown|D|83;Winterburn|D|79;Vieira|M|87;Petit|M|85;Overmars|M|87;Bergkamp|A|91;Wright|A|85;Anelka|A|79",
+"Leeds 2000/01":"Martyn|G|83;Danny Mills|D|77;Rio Ferdinand|D|85;Woodgate|D|80;Harte|D|79;Bowyer|M|82;Dacourt|M|81;Kewell|M|85;Viduka|A|84;Alan Smith|A|80;Keane (Robbie)|A|81",
+"Man United 2007/08":"Van der Sar|G|87;Wes Brown|D|78;Ferdinand|D|89;Vidić|D|89;Evra|D|85;Carrick|M|83;Scholes|M|87;Hargreaves|M|82;Ronaldo|A|94;Rooney|A|89;Tevez|A|86",
+"Liverpool 2008/09":"Reina|G|86;Arbeloa|D|78;Carragher|D|85;Škrtel|D|80;Aurélio|D|77;Gerrard|M|90;Xabi Alonso|M|87;Mascherano|M|85;Kuyt|A|82;Torres|A|90;Benayoun|A|80",
+"Tottenham 2009/10":"Gomes|G|80;Ćorluka|D|78;Dawson|D|81;King|D|83;Assou-Ekotto|D|78;Modrić|M|85;Huddlestone|M|78;Bale|M|83;Lennon|M|80;Defoe|A|82;Crouch|A|79",
+"Everton 2004/05":"Nigel Martyn|G|81;Hibbert|D|75;Yobo|D|78;Weir|D|76;Pistone|D|73;Arteta|M|80;Cahill|M|81;Gravesen|M|81;Kilbane|M|74;Bent (Marcus)|A|73;Ferguson (Duncan)|A|76",
+"Aston Villa 2008/09":"Friedel|G|82;Luke Young|D|76;Laursen|D|80;Curtis Davies|D|76;Shorey|D|74;Barry|M|83;Petrov|M|78;Ashley Young|M|83;Milner|M|81;Agbonlahor|A|80;Carew|A|79",
+"Leicester 2015/16":"Schmeichel (Kasper)|G|82;Simpson|D|75;Morgan|D|80;Huth|D|79;Fuchs|D|78;Kanté|M|87;Drinkwater|M|80;Mahrez|M|88;Albrighton|M|77;Vardy|A|86;Okazaki|A|77",
+"Southampton 2014/15":"Forster|G|80;Clyne|D|81;Fonte|D|80;Alderweireld|D|82;Bertrand|D|79;Schneiderlin|M|82;Wanyama|M|80;Tadić|M|82;Mané|A|83;Pellè|A|80;Long|A|76",
+"Tottenham 2016/17":"Lloris|G|86;Walker|D|84;Alderweireld|D|86;Vertonghen|D|85;Danny Rose|D|82;Dembélé (Mousa)|M|83;Dele Alli|M|86;Eriksen|M|87;Son|A|83;Kane|A|90;Janssen|A|72",
+"West Ham 2015/16":"Adrián|G|80;Tomkins|D|75;Reid|D|79;Ogbonna|D|79;Cresswell|D|80;Noble|M|80;Kouyaté|M|79;Payet|M|87;Lanzini|M|80;Carroll|A|77;Sakho|A|77",
+"Chelsea 2020/21":"Édouard Mendy|G|84;Azpilicueta|D|83;Thiago Silva|D|85;Rüdiger|D|85;Chilwell|D|82;Kanté|M|89;Jorginho|M|83;Mount|M|84;Werner|A|81;Havertz|A|82;Pulisic|A|80",
+"Man City 2022/23":"Ederson|G|88;Walker|D|84;Rúben Dias|D|88;Stones|D|85;Aké|D|81;Rodri|M|90;De Bruyne|M|92;Bernardo Silva|M|87;Grealish|A|84;Haaland|A|93;Álvarez|A|83",
+"Arsenal 2022/23":"Ramsdale|G|82;Ben White|D|83;Saliba|D|85;Gabriel|D|83;Zinchenko|D|81;Partey|M|84;Ødegaard|M|88;Xhaka|M|82;Saka|A|87;Gabriel Jesus|A|83;Martinelli|A|83",
+"Newcastle 2022/23":"Pope|G|84;Trippier|D|85;Schär|D|82;Botman|D|83;Burn|D|78;Bruno Guimarães|M|86;Joelinton|M|82;Willock|M|78;Almirón|A|80;Isak|A|83;Callum Wilson|A|80",
+"Aston Villa 2023/24":"Emiliano Martínez|G|87;Konsa|D|82;Diego Carlos|D|79;Pau Torres|D|83;Digne|D|80;Douglas Luiz|M|84;McGinn|M|82;Tielemans|M|81;Bailey|A|82;Watkins|A|85;Diaby|A|82",
+"Liverpool 2024/25":"Alisson|G|89;Alexander-Arnold|D|86;Van Dijk|D|90;Konaté|D|84;Robertson|D|83;Gravenberch|M|85;Mac Allister|M|86;Szoboszlai|M|83;Salah|A|93;Luis Díaz|A|84;Gakpo|A|83",
+"Man United 2021/22":"De Gea|G|84;Wan-Bissaka|D|78;Varane|D|83;Maguire|D|79;Luke Shaw|D|79;McTominay|M|78;Fred|M|78;Bruno Fernandes|M|86;Ronaldo|A|88;Rashford|A|80;Sancho|A|80",
+"Brighton 2022/23":"Jason Steele|G|75;Veltman|D|77;Dunk|D|81;Colwill|D|78;Estupiñán|D|81;Caicedo|M|83;Mac Allister|M|83;Gross|M|81;Mitoma|A|83;March|A|80;Ferguson (Evan)|A|77"},
+"La Liga":{
+"Valencia 2003/04":"Cañizares|G|85;Curro Torres|D|76;Ayala|D|87;Pellegrino|D|80;Carboni|D|78;Albelda|M|82;Baraja|M|84;Vicente|M|85;Rufete|M|78;Aimar|A|85;Mista|A|81",
+"Real Madrid 2002/03":"Casillas|G|86;Salgado|D|80;Hierro|D|83;Helguera|D|81;Roberto Carlos|D|89;Makélélé|M|87;Zidane|M|94;Figo|M|90;Raúl|A|90;Ronaldo Nazário|A|92;Guti|A|81",
+"Deportivo 1999/2000":"Songo'o|G|80;Manuel Pablo|D|77;Naybet|D|82;Donato|D|78;Romero (Enrique)|D|76;Mauro Silva|M|84;Flávio Conceição|M|81;Djalminha|M|85;Fran|M|82;Makaay|A|85;Pauleta|A|81",
+"Barcelona 2005/06":"Valdés|G|82;Oleguer|D|76;Puyol|D|89;Márquez|D|85;Van Bronckhorst|D|80;Edmílson|M|80;Deco|M|88;Xavi|M|86;Ronaldinho|A|94;Eto'o|A|90;Messi|A|85",
+"Atlético 2013/14":"Courtois|G|87;Juanfran|D|82;Miranda|D|85;Godín|D|87;Filipe Luís|D|84;Gabi|M|83;Tiago|M|81;Koke|M|85;Arda Turan|M|84;Diego Costa|A|88;David Villa|A|83",
+"Barcelona 2014/15":"Ter Stegen|G|83;Dani Alves|D|84;Piqué|D|85;Mascherano|D|85;Jordi Alba|D|84;Busquets|M|86;Iniesta|M|89;Rakitić|M|85;Messi|A|96;Suárez|A|91;Neymar|A|91",
+"Sevilla 2015/16":"Sergio Rico|G|78;Coke|D|77;Rami|D|79;Carriço|D|77;Trémoulinas|D|77;Krychowiak|M|82;N'Zonzi|M|81;Banega|M|84;Vitolo|A|81;Gameiro|A|82;Konoplyanka|A|80",
+"Real Madrid 2021/22":"Courtois|G|90;Carvajal|D|82;Militão|D|85;Alaba|D|86;Ferland Mendy|D|82;Casemiro|M|87;Modrić|M|88;Kroos|M|87;Vinícius Júnior|A|87;Benzema|A|92;Rodrygo|A|82",
+"Atlético 2020/21":"Oblak|G|90;Trippier|D|83;Savić|D|82;Giménez|D|83;Hermoso|D|80;Koke|M|84;Llorente|M|85;Lemar|M|80;Carrasco|A|82;Suárez|A|85;João Félix|A|82",
+"Barcelona 2024/25":"Szczęsny|G|81;Koundé|D|85;Cubarsí|D|82;Iñigo Martínez|D|83;Balde|D|82;Pedri|M|89;De Jong (Frenkie)|M|85;Dani Olmo|M|84;Lamine Yamal|A|90;Lewandowski|A|88;Raphinha|A|89"},
+"Serie A":{
+"AC Milan 1993/94":"Rossi|G|83;Tassotti|D|81;Baresi|D|92;Costacurta|D|86;Maldini|D|91;Desailly|M|87;Albertini|M|84;Boban|M|84;Donadoni|M|83;Savićević|A|87;Massaro|A|82",
+"Juventus 1995/96":"Peruzzi|G|85;Ferrara|D|85;Vierchowod|D|82;Torricelli|D|78;Pessotto|D|79;Deschamps|M|85;Paulo Sousa|M|84;Conte|M|81;Del Piero|A|87;Vialli|A|86;Ravanelli|A|83",
+"Parma 1998/99":"Buffon|G|86;Thuram|D|89;Cannavaro|D|87;Sensini|D|81;Vanoli|D|76;Dino Baggio|M|81;Boghossian|M|80;Verón|M|87;Fiser|M|77;Crespo|A|86;Chiesa|A|83",
+"Lazio 1999/2000":"Marchegiani|G|81;Negro|D|78;Nesta|D|89;Mihajlović|D|84;Pancaro|D|77;Simeone|M|83;Verón|M|88;Nedvěd|M|88;Conceição|M|83;Salas|A|85;Inzaghi (Simone)|A|79",
+"Roma 2000/01":"Antonioli|G|78;Cafu|D|87;Samuel|D|86;Zago|D|80;Candela|D|82;Emerson|M|84;Tommasi|M|81;Totti|A|91;Batistuta|A|90;Montella|A|85;Delvecchio|A|79",
+"Napoli 2017/18":"Reina|G|82;Hysaj|D|79;Albiol|D|82;Koulibaly|D|87;Ghoulam|D|82;Allan|M|83;Jorginho|M|84;Hamšík|M|85;Callejón|A|83;Mertens|A|87;Insigne|A|87",
+"Juventus 2016/17":"Buffon|G|87;Dani Alves|D|84;Bonucci|D|87;Chiellini|D|88;Alex Sandro|D|85;Pjanić|M|86;Khedira|M|83;Marchisio|M|82;Dybala|A|87;Higuaín|A|89;Mandžukić|A|83",
+"Inter 2020/21":"Handanović|G|84;Škriniar|D|85;De Vrij|D|85;Bastoni|D|83;Hakimi|D|85;Barella|M|86;Brozović|M|84;Eriksen|M|83;Lukaku|A|88;Lautaro Martínez|A|86;Alexis Sánchez|A|79",
+"Napoli 2022/23":"Meret|G|81;Di Lorenzo|D|83;Kim Min-jae|D|86;Rrahmani|D|81;Mário Rui|D|78;Lobotka|M|84;Anguissa|M|83;Zieliński|M|83;Kvaratskhelia|A|87;Osimhen|A|89;Politano|A|80",
+"AC Milan 2021/22":"Maignan|G|86;Calabria|D|79;Tomori|D|83;Kalulu|D|79;Theo Hernández|D|85;Tonali|M|84;Kessié|M|82;Bennacer|M|82;Rafael Leão|A|86;Giroud|A|82;Ibrahimović|A|81"},
+"Bundesliga":{
+"Bayern 2000/01":"Kahn|G|91;Sagnol|D|81;Kuffour|D|81;Patrik Andersson|D|80;Lizarazu|D|86;Effenberg|M|86;Hargreaves|M|79;Scholl|M|84;Salihamidžić|M|80;Élber|A|86;Jancker|A|78",
+"Werder Bremen 2003/04":"Reinke|G|77;Stalteri|D|77;Ismaël|D|80;Krstajić|D|79;Christian Schulz|D|73;Baumann|M|79;Ernst|M|80;Micoud|M|85;Borowski|M|78;Aílton|A|85;Klasnić|A|80",
+"Wolfsburg 2008/09":"Benaglio|G|80;Riether|D|76;Barzagli|D|83;Madlung|D|73;Schäfer|D|77;Josué|M|79;Misimović|M|84;Gentner|M|77;Hasebe|M|76;Džeko|A|85;Grafite|A|85",
+"Dortmund 2012/13":"Weidenfeller|G|83;Piszczek|D|83;Hummels|D|87;Subotić|D|83;Schmelzer|D|80;Gündoğan|M|85;Bender|M|81;Götze|M|87;Reus|A|88;Lewandowski|A|89;Błaszczykowski|A|82",
+"Schalke 2010/11":"Neuer|G|87;Uchida|D|77;Höwedes|D|80;Metzelder|D|78;Sarpei|D|70;Jurado|M|79;Papadopoulos|M|78;Farfán|M|82;Draxler|M|76;Raúl|A|85;Huntelaar|A|83",
+"Leverkusen 2023/24":"Hrádecký|G|83;Frimpong|D|84;Tah|D|85;Tapsoba|D|83;Grimaldo|D|86;Xhaka|M|86;Palacios|M|83;Wirtz|M|89;Hofmann|A|81;Boniface|A|82;Schick|A|82",
+"Bayern 2019/20":"Neuer|G|89;Pavard|D|80;Boateng (Jérôme)|D|83;Alaba|D|85;Alphonso Davies|D|83;Kimmich|M|89;Goretzka|M|86;Müller|M|87;Gnabry|A|86;Lewandowski|A|94;Coman|A|83",
+"Dortmund 2023/24":"Kobel|G|86;Ryerson|D|78;Schlotterbeck|D|83;Hummels|D|82;Maatsen|D|81;Emre Can|M|80;Sabitzer|M|82;Brandt|M|84;Sancho|A|82;Füllkrug|A|81;Adeyemi|A|80",
+"RB Leipzig 2019/20":"Gulácsi|G|84;Klostermann|D|80;Upamecano|D|83;Halstenberg|D|79;Angeliño|D|81;Laimer|M|80;Sabitzer|M|83;Forsberg|M|81;Nkunku|A|82;Werner|A|86;Poulsen|A|79"},
+"Ligue 1":{
+"Lyon 2007/08":"Coupet|G|84;Réveillère|D|78;Cris|D|82;Squillaci|D|79;Grosso|D|80;Toulalan|M|82;Juninho|M|87;Källström|M|80;Govou|A|80;Benzema|A|86;Ben Arfa|A|80",
+"Marseille 2009/10":"Mandanda|G|82;Bonnart|D|74;Diawara|D|78;Gabriel Heinze|D|80;Taiwo|D|78;Cissé (Édouard)|M|75;Lucho González|M|83;Cheyrou|M|77;Niang|A|81;Brandão|A|76;Valbuena|A|79",
+"Lille 2010/11":"Landreau|G|80;Debuchy|D|80;Rami|D|82;Chedjou|D|77;Béria|D|73;Mavuba|M|80;Cabaye|M|82;Balmont|M|77;Hazard|A|87;Gervinho|A|82;Moussa Sow|A|81",
+"Montpellier 2011/12":"Jourdren|G|76;Bocaly|D|73;Yanga-Mbiwa|D|79;Hilton|D|78;Bedimo|D|76;Estrada|M|76;Saihi|M|73;Belhanda|M|81;Cabella|A|75;Giroud|A|82;Utaka|A|73",
+"PSG 2015/16":"Trapp|G|80;Aurier|D|81;Thiago Silva|D|89;David Luiz|D|83;Maxwell|D|81;Thiago Motta|M|83;Verratti|M|87;Matuidi|M|84;Di María|A|88;Ibrahimović|A|90;Cavani|A|86",
+"Monaco 2016/17":"Subašić|G|82;Sidibé|D|81;Glik|D|82;Jemerson|D|80;Benjamin Mendy|D|83;Fabinho|M|84;Bakayoko|M|82;Bernardo Silva|M|85;Lemar|A|83;Mbappé|A|87;Falcao|A|87",
+"PSG 2020/21":"Navas|G|85;Florenzi|D|79;Marquinhos|D|87;Kimpembe|D|82;Kurzawa|D|76;Verratti|M|86;Paredes|M|80;Di María|A|85;Neymar|A|90;Mbappé|A|91;Icardi|A|81",
+"Lille 2020/21":"Maignan|G|84;Çelik|D|79;Fonte|D|80;Botman|D|81;Reinildo|D|79;André|M|80;Renato Sanches|M|81;Bamba|M|80;Ikoné|A|78;Yılmaz|A|82;Jonathan David|A|81",
+"PSG 2024/25":"Donnarumma|G|89;Hakimi|D|88;Marquinhos|D|86;Pacho|D|84;Nuno Mendes|D|86;Vitinha|M|89;João Neves|M|85;Fabián Ruiz|M|85;Dembélé (Ousmane)|A|91;Kvaratskhelia|A|87;Barcola|A|83"}};
 
 /* Sends messages through a public MQTT relay, so no direct device-to-device link is needed. */
 const RELAY=window.DRAFT_RELAY||"wss://broker.emqx.io:8084/mqtt";
 window.Peer=class{
   constructor(id){
     this.id=id||"guest-"+Math.random().toString(36).slice(2,12);this.h={};this.cs={};
-    this.m=mqtt.connect(RELAY,{keepalive:20,connectTimeout:10000,will:{topic:"draftnight-v2/gone/"+this.id,payload:"1",qos:1}});
+    this.m=mqtt.connect(RELAY,{keepalive:45,reconnectPeriod:1500,connectTimeout:10000,will:{topic:"draftnight-v2/gone/"+this.id,payload:"1",qos:1}});
     let opened=false;
-    this.m.on("connect",()=>this.m.subscribe("draftnight-v2/to/"+this.id,{qos:1},()=>{if(!opened){opened=true;this.h.open&&this.h.open()}}));
-    this.m.on("error",()=>this.fail("relay-error"));
+    this.m.on("connect",()=>this.m.subscribe("draftnight-v2/to/"+this.id,{qos:1},()=>{
+      if(!opened){opened=true;this.h.open&&this.h.open();return}
+      // back after a blip: the guest says hello again, the host re-sends the game
+      for(const[other,c]of Object.entries(this.cs)){if(c.retry){c.open=false;this.post(other,{k:"conn"})}else c.h.back&&c.h.back()}
+    }));
+    this.m.on("error",()=>{if(!opened)this.fail("relay-error")});
     this.slow=setTimeout(()=>{if(!opened)this.fail("cannot-reach-relay (try another network or turn off VPN/ad blocker)")},15000);
     this.m.on("message",(topic,raw)=>{
       const part=topic.split("/");
-      if(part[1]==="gone"){const c=this.cs[part[2]];if(c){delete this.cs[part[2]];c.open=false;c.h.close&&c.h.close()}return}
+      if(part[1]==="gone"){const c=this.cs[part[2]];if(c){c.open=false;if(!c.retry)delete this.cs[part[2]];c.h.close&&c.h.close()}return}
       let msg;try{msg=JSON.parse(raw)}catch(e){return}
       let c=this.cs[msg.from];
       if(msg.k==="conn"){
-        if(!c){c=this.link(msg.from);c.open=true;this.h.connection&&this.h.connection(c)}
-        this.post(msg.from,{k:"ack"});
+        const fresh=!c;
+        if(fresh){c=this.link(msg.from);c.open=true;this.h.connection&&this.h.connection(c)}
+        this.post(msg.from,{k:"ack",fresh});
       }else if(!c)return;
-      else if(msg.k==="ack"){if(!c.open){c.open=true;clearInterval(c.retry);c.h.open&&c.h.open()}}
+      else if(msg.k==="ack"){if(!c.open||msg.fresh){c.open=true;c.h.open&&c.h.open()}}
       else c.h.data&&c.h.data(msg.d);
     });
   }
@@ -88,8 +160,10 @@ window.Peer=class{
   }
   connect(other){
     const c=this.link(other);let tries=0;
-    const knock=()=>{if(++tries>6){clearInterval(c.retry);this.fail("peer-unavailable");return}this.post(other,{k:"conn"})};
-    knock();c.retry=setInterval(knock,2000);
+    let joined=false;
+    // keep knocking every few seconds for good, so a dropped link heals itself
+    const knock=()=>{joined=joined||c.open;if(!joined&&++tries>6){clearInterval(c.retry);this.fail("peer-unavailable");return}if(this.m.connected)this.post(other,{k:"conn"})};
+    knock();c.retry=setInterval(knock,3000);
     return c;
   }
 };
@@ -104,9 +178,56 @@ const rnd=n=>Math.floor(Math.random()*n);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const squad=(theme,name)=>THEMES[theme][name].split(";").map(x=>{const[n,p,r]=x.split("|");return{n,p,r:+r,from:name}});
 
+/* ---------- custom league + era pools ---------- */
+const DEFAULTS=Object.keys(THEMES);
+const OTHER={"AC Milan 2014/15":"Serie A","Inter 2012/13":"Serie A","Inter 2009/10":"Serie A","Juventus 2011/12":"Serie A","AC Milan 2006/07":"Serie A",
+  "Barcelona 2008/09":"La Liga","Real Madrid 2016/17":"La Liga","Bayern 2012/13":"Bundesliga","Dortmund 2014/15":"Bundesliga","Monaco 2018/19":"Ligue 1"};
+const ALL=[];
+for(const t of DEFAULTS)for(const[name,list]of Object.entries(THEMES[t]))ALL.push({name,list,league:OTHER[name]||"Premier League"});
+for(const[league,set]of Object.entries(MORE))for(const[name,list]of Object.entries(set))ALL.push({name,list,league});
+const LEAGUES=["All leagues",...Object.keys(MORE)],ERAS=["All eras","1990s","2000s","2010s","2020s"];
+const eraOf=name=>name.match(/(\d{4})\//)[1].slice(0,3)+"0s";
+const matching=(l,e)=>ALL.filter(x=>(l===LEAGUES[0]||x.league===l)&&(e===ERAS[0]||eraOf(x.name)===e));
+// builds a custom theme from its name, so both devices make the same one
+function ensureTheme(label){
+  if(THEMES[label])return;
+  const[l,e]=label.split(" · "),set=matching(l,e);
+  THEMES[label]=Object.fromEntries(set.map(x=>[x.name,x.list]));
+  const top=set.map(x=>x.list.split(";").map(p=>+p.split("|")[2]).sort((a,b)=>b-a).slice(0,6).reduce((a,b)=>a+b)/6);
+  BOOST[label]=Math.round(top.reduce((a,b)=>a+b)/top.length-83);
+}
+function picker(id,current){
+  const custom=current&&!DEFAULTS.includes(current),[l,e]=custom?current.split(" · "):[];
+  const opts=(list,sel)=>list.map(x=>`<option ${x===sel?"selected":""}>${x}</option>`).join("");
+  return`<select id="${id}">${opts(DEFAULTS,current)}<option value="custom" ${custom?"selected":""}>Custom: pick league and era</option></select>
+    <span id="${id}-custom"><select id="${id}-league">${opts(LEAGUES,l)}</select> <select id="${id}-era">${opts(ERAS,e)}</select> <span class="mut" id="${id}-count"></span></span>`;
+}
+function wirePicker(id,buttons){
+  const update=()=>{
+    const custom=$(id).value==="custom",n=matching($(id+"-league").value,$(id+"-era").value).length;
+    $(id+"-custom").style.display=custom?"":"none";
+    $(id+"-count").textContent=n+" squads"+(n<6?": too few, widen your choice":n<11?": some will repeat":"");
+    for(const b of buttons)$(b).disabled=custom&&n<6;
+  };
+  for(const x of[id,id+"-league",id+"-era"])$(x).onchange=update;
+  update();
+}
+const chosen=id=>$(id).value==="custom"?$(id+"-league").value+" · "+$(id+"-era").value:$(id).value;
+
 /* ---------- rules (run on the host only) ---------- */
+const allowed=(p,slot)=>SLOTS[slot]!=="G"||p.p==="G";   // only keepers go in goal
+const canPick=(s,seat,p)=>!taken(s,p.n)&&openSlots(s,seat).some(k=>allowed(p,k));
+// the round's squad, plus a stand-in keeper if you need one and none is left
+function options(s,seat){
+  const list=squad(s.theme,roundOf(s)),open=openSlots(s,seat);
+  if(open.length===1&&SLOTS[open[0]]==="G"&&!list.some(p=>canPick(s,seat,p)))
+    list.push({n:"Academy keeper "+(seat+1),p:"G",r:65,from:"Youth team"});
+  return list;
+}
 function newGame(theme,names){
-  return{theme,names,phase:"draft",rounds:shuffle(Object.keys(THEMES[theme])).slice(0,11),pick:0,teams:[[],[]],ready:[false,false]};
+  ensureTheme(theme);
+  let rounds=[];while(rounds.length<11)rounds.push(...shuffle(Object.keys(THEMES[theme])));
+  return{theme,names,phase:"draft",rounds:rounds.slice(0,11),pick:0,teams:[[],[]],ready:[false,false]};
 }
 const turnOf=s=>{const r=Math.floor(s.pick/2);return(r+s.pick)%2};
 const roundOf=s=>s.rounds[Math.floor(s.pick/2)];
@@ -195,8 +316,8 @@ function finishSeason(s){
 }
 function apply(s,seat,a){
   if(a.t==="pick"&&s.phase==="draft"&&turnOf(s)===seat){
-    const p=squad(s.theme,roundOf(s)).find(p=>p.n===a.n);
-    if(!p||taken(s,p.n)||!openSlots(s,seat).includes(a.slot))return;
+    const p=options(s,seat).find(p=>p.n===a.n);
+    if(!p||taken(s,p.n)||!openSlots(s,seat).includes(a.slot)||!allowed(p,a.slot))return;
     s.teams[seat].push({...p,slot:a.slot});s.pick++;
     if(s.pick===22)s.phase="teams";
   }else if(a.t==="ready"&&s.phase==="teams"){
@@ -205,7 +326,7 @@ function apply(s,seat,a){
     if(a.n===null)s.swaps[seat]="Kept the same team";
     else{
       const inn=s.offers[seat].find(p=>p.n===a.n),i=s.teams[seat].findIndex(p=>p.slot===a.slot);
-      if(!inn||i<0)return;
+      if(!inn||i<0||!allowed(inn,a.slot))return;
       s.swaps[seat]=`${inn.n} in, ${s.teams[seat][i].n} out`;s.teams[seat][i]={...inn,slot:a.slot};
     }
     if(s.swaps[0]!==null&&s.swaps[1]!==null)finishSeason(s);
@@ -231,12 +352,13 @@ function host(theme,name,resume){
     c.on("data",d=>{
       if(c!==conn){
         if(!d||typeof d.hello!=="string"||(conn&&conn.open))return;
-        conn=c;
+        conn=c;note="";c.on("back",()=>sync());
         if(S.phase==="lobby")S=newGame(S.theme,[S.names[0],d.hello.slice(0,16)||"Friend"]);
         sync();
       }else if(d&&d.a)apply(S,1,d.a),sync();
+      else if(d&&d.hello!==undefined)sync();
     });
-    c.on("close",()=>{if(c===conn){conn=null;note="Your friend disconnected. They can rejoin with the same code.";render()}});
+    c.on("close",()=>{if(c===conn){conn=null;note="Your friend dropped. Reconnecting…";render()}});
   });
   peer.on("error",e=>{note="Connection problem: "+e.type;render()});
   save();render();
@@ -249,7 +371,7 @@ function join(c,name){
     conn=peer.connect("draftnight-"+code,{reliable:true});
     conn.on("open",()=>conn.send({hello:name}));
     conn.on("data",d=>{S=d.S;note="";render()});
-    conn.on("close",()=>{note="Lost the host. Refresh and join again with the same code.";render()});
+    conn.on("close",()=>{note="Lost the host for a moment. Reconnecting…";render()});
   });
   peer.on("error",e=>{mode=null;note=e.type==="peer-unavailable"?"No answer from that room. Check the code, and that the host still has the game open.":"Connection problem: "+e.type;render()});
 }
@@ -262,17 +384,19 @@ function teamCard(i){
 }
 const seats=()=>mode==="local"?[0,1]:[me];
 function render(){
+  if(S&&S.theme)ensureTheme(S.theme);
   const app=$("app");let h=note?`<div class="card">${esc(note)}</div>`:"";
   if(!S){
     if(!mode){
       let old=null;try{old=JSON.parse(localStorage.getItem("draftnight"))}catch(e){}
       h+=`<div class="card"><p>Draft an XI each, then play a whole season against each other.</p>
-      <input id="name" placeholder="Your name" maxlength="16"> <select id="theme">${Object.keys(THEMES).map(t=>`<option>${t}</option>`).join("")}</select></div>
+      <input id="name" placeholder="Your name" maxlength="16"> ${picker("theme")}</div>
       <div class="card"><button class="go" id="create">Create a room</button> <button id="local">Play on one screen</button>${old&&old.S?` <button id="resume">Resume room ${esc(old.code)}</button>`:""}</div>
       <div class="card"><input id="code" placeholder="Room code" maxlength="5"> <button id="join">Join a friend</button></div>`;
       app.innerHTML=h;
-      $("create").onclick=()=>host($("theme").value,myName()||"Player 1");
-      $("local").onclick=()=>{mode="local";S=newGame($("theme").value,[myName()||"Player 1","Player 2"]);note="";render()};
+      wirePicker("theme",["create","local"]);
+      $("create").onclick=()=>host(chosen("theme"),myName()||"Player 1");
+      $("local").onclick=()=>{mode="local";S=newGame(chosen("theme"),[myName()||"Player 1","Player 2"]);note="";render()};
       if($("resume"))$("resume").onclick=()=>host(null,null,old);
       $("join").onclick=()=>{const c=$("code").value.trim().toUpperCase();if(c)join(c,myName()||"Friend")};
       return;
@@ -283,8 +407,8 @@ function render(){
   if(S.phase==="draft"){
     const t=turnOf(S),r=roundOf(S),mine=seats().includes(t);
     h+=`<div class="card"><div class="mut">Round ${Math.floor(S.pick/2)+1} of 11 · ${esc(S.theme)}</div><h2>${esc(r)}</h2><p>${who(t)} to pick${mine?"":". Waiting…"}</p>`;
-    if(pending)h+=`<p>${esc(pending.n)} is a ${POS[pending.p].toLowerCase()} and that position is full. Play them where?</p>${openSlots(S,t).map(k=>SLOTS[k]).filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<button data-pos="${x}">${POS[x]}</button>`).join(" ")} <button data-pos="">Cancel</button>`;
-    else h+=`<div class="players">${squad(S.theme,r).map((p,i)=>`<button data-i="${i}" ${!mine||taken(S,p.n)?"disabled":""}><b>${esc(p.n)}</b><br><span class="mut">${POS[p.p]} · ${p.r}</span></button>`).join("")}</div>`;
+    if(pending)h+=`<p>${esc(pending.n)} is a ${POS[pending.p].toLowerCase()} and that position is full. Play them where?</p>${openSlots(S,t).filter(k=>allowed(pending,k)).map(k=>SLOTS[k]).filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<button data-pos="${x}">${POS[x]}</button>`).join(" ")} <button data-pos="">Cancel</button>`;
+    else h+=`<div class="players">${options(S,t).map((p,i)=>`<button data-i="${i}" ${!mine||!canPick(S,t,p)?"disabled":""}><b>${esc(p.n)}</b><br><span class="mut">${POS[p.p]} · ${p.r}</span></button>`).join("")}</div>`;
     h+=`</div><div class="cols">${teamCard(0)}${teamCard(1)}</div>`;
   }else if(S.phase==="teams"){
     h+=`<div class="cols">${teamCard(0)}${teamCard(1)}</div><div class="card">${seats().map(i=>`<button class="go" data-ready="${i}" ${S.ready[i]?"disabled":""}>${esc(S.names[i])}: ${S.ready[i]?"ready":"start the season"}</button>`).join(" ")}</div>`;
@@ -301,8 +425,9 @@ function render(){
     h+=running!==null?running:results();
   }
   app.innerHTML=h;
+  if($("again"))wirePicker("next",["again"]);
   app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{
-    const t=turnOf(S),p=squad(S.theme,roundOf(S))[+b.dataset.i],slot=openSlots(S,t).find(k=>SLOTS[k]===p.p);
+    const t=turnOf(S),p=options(S,t)[+b.dataset.i],slot=openSlots(S,t).find(k=>SLOTS[k]===p.p);
     if(slot===undefined){pending=p;render()}else act({t:"pick",n:p.n,slot,seat:t});
   });
   app.querySelectorAll("[data-pos]").forEach(b=>b.onclick=()=>{
@@ -312,8 +437,17 @@ function render(){
   app.querySelectorAll("[data-ready]").forEach(b=>b.onclick=()=>act({t:"ready",seat:+b.dataset.ready}));
   app.querySelectorAll("[data-swap]").forEach(b=>b.onclick=()=>{const i=+b.dataset.swap;act({t:"swap",seat:i,n:$("in"+i).value,slot:+$("out"+i).value})});
   app.querySelectorAll("[data-keep]").forEach(b=>b.onclick=()=>act({t:"swap",seat:+b.dataset.keep,n:null}));
+  app.querySelectorAll('select[id^="in"]').forEach(sel=>{
+    const i=+sel.id.slice(2),out=$("out"+i);
+    sel.onchange=()=>{
+      const p=S.offers[i].find(p=>p.n===sel.value);
+      for(const o of out.options)o.disabled=!allowed(p,+o.value);
+      if(out.selectedOptions[0].disabled)out.value=[...out.options].find(o=>!o.disabled).value;
+    };
+    sel.onchange();
+  });
   if($("skip"))$("skip").onclick=()=>{week=99;clearTimeout(timer);timer=null;render()};
-  if($("again"))$("again").onclick=()=>{S=newGame($("next").value,S.names);seenHalf="";sync()};
+  if($("again"))$("again").onclick=()=>{S=newGame(chosen("next"),S.names);seenHalf="";sync()};
 }
 /* week-by-week replay, run separately on each device */
 function animate(from,to){
@@ -334,7 +468,7 @@ function results(){
   <div class="card"><h2>Head-to-head final</h2><p>${who(0)} ${S.final.x}-${S.final.y} ${who(1)}${S.final.pens?" (penalties)":""}. ${who(S.final.win)} take it.</p></div>
   <div class="cols">${top("g","Goals (all competitions)")}${top("a","Assists")}${top("cs","Clean sheets")}</div>${tableHtml(t)}
   <div class="cols">${teamCard(0)}${teamCard(1)}</div>
-  <div class="card">${mode==="guest"?"The host can start another draft.":`<select id="next">${Object.keys(THEMES).map(n=>`<option ${n===S.theme?"selected":""}>${n}</option>`).join("")}</select> <button class="go" id="again">Draft again</button>`}</div>`;
+  <div class="card">${mode==="guest"?"The host can start another draft.":`${picker("next",S.theme)} <button class="go" id="again">Draft again</button>`}</div>`;
 }
 render();
 
