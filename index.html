@@ -12,7 +12,7 @@ button.go{background:var(--a);color:#1b1b00;font-weight:700}
 .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.players button{text-align:left}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:3px 5px;text-align:left;border-bottom:1px solid var(--line)}
 .p0{color:var(--p0);font-weight:700}.p1{color:var(--p1);font-weight:700}.mut{color:var(--mut)}.code{font-size:32px;letter-spacing:6px;color:var(--a)}
-</style></head><body><main><h1>Draft Night</h1><div id="app"></div></main>
+</style></head><body><main><h1>Draft Night <small class="mut">v3</small></h1><div id="app"></div></main>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 /* SQUADS: "Name|position|rating". G=keeper D=defender M=midfielder A=attacker.
@@ -97,7 +97,7 @@ const SLOTS=["G","D","D","D","D","M","M","M","A","A","A"],BOOST={"Invincible sid
 const CLUBS=[["Arsenal",85],["Man City",85],["Liverpool",83],["Chelsea",81],["Aston Villa",80],["Newcastle",79],["Man United",79],["Tottenham",78],["Brighton",77],["Forest",76],["Bournemouth",76],["Brentford",75],["Crystal Palace",76],["Everton",75],["Fulham",75],["West Ham",74],["Wolves",72],["Leeds",72]];
 const EURO=[["Real Madrid",86],["Barcelona",85],["Bayern",86],["PSG",86],["Inter",83],["Atlético",82],["Dortmund",80],["Napoli",81],["Juventus",79],["Benfica",78],["Porto",77],["Ajax",75],["Celtic",73],["Club Brugge",74]];
 const MINOR=["Plymouth","Wrexham","Stockport","Reading","Luton","Hull","Derby","Barnsley","Wigan","Bolton","Oxford","Exeter"];
-let S=null,me=0,mode=null,peer=null,conn=null,code="",note="",pending=null,week=0,timer=null,seenHalf="";
+let S=null,me=0,mode=null,peer=null,conn=null,code="",note="",pending=null,live=false,week=0,timer=null,seenHalf="";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rnd=n=>Math.floor(Math.random()*n);
@@ -225,7 +225,8 @@ function host(theme,name,resume){
   if(!online())return;
   mode="host";me=0;code=resume?resume.code:Array.from({length:5},()=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[rnd(31)]).join("");
   S=resume?resume.S:{phase:"lobby",theme,names:[name,""]};note="";
-  peer=new Peer("draftnight-"+code);
+  live=false;peer=new Peer("draftnight-"+code);
+  peer.on("open",()=>{live=true;note="";render()});
   peer.on("connection",c=>{
     c.on("data",d=>{
       if(c!==conn){
@@ -278,7 +279,7 @@ function render(){
     }
     app.innerHTML=h;return;
   }
-  if(mode==="host"&&!(conn&&conn.open))h+=`<div class="card">Send your friend this page and the code:<div class="code">${code}</div>Waiting for them to join…</div>`;
+  if(mode==="host"&&!(conn&&conn.open))h+=`<div class="card">Send your friend this page and the code:<div class="code">${code}</div>${live?"✅ Your room is online. Waiting for them to join…":"⏳ Not online yet. Don't send the code until this changes."}</div>`;
   if(S.phase==="draft"){
     const t=turnOf(S),r=roundOf(S),mine=seats().includes(t);
     h+=`<div class="card"><div class="mut">Round ${Math.floor(S.pick/2)+1} of 11 · ${esc(S.theme)}</div><h2>${esc(r)}</h2><p>${who(t)} to pick${mine?"":". Waiting…"}</p>`;
