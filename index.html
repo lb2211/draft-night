@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draft Night</title>
+<style>
+:root{--bg:#0f1a14;--card:#182a20;--line:#2c4636;--txt:#eef5ee;--mut:#95ab9b;--a:#ffcf40;--p0:#4da3ff;--p1:#ff6b5e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:16px}h1{margin:.2em 0;color:var(--a)}h2{margin:.6em 0 .3em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+button,input,select{font:inherit;border-radius:8px;border:1px solid var(--line);padding:8px 12px;background:#213a2c;color:var(--txt)}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--a)}button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--a);color:#1b1b00;font-weight:700}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.players button{text-align:left}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:3px 5px;text-align:left;border-bottom:1px solid var(--line)}
+.p0{color:var(--p0);font-weight:700}.p1{color:var(--p1);font-weight:700}.mut{color:var(--mut)}.code{font-size:32px;letter-spacing:6px;color:var(--a)}
+</style></head><body><main><h1>Draft Night</h1><div id="app"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+/* SQUADS: "Name|position|rating". G=keeper D=defender M=midfielder A=attacker.
+   Ratings are made-up game values, so edit them however you like. */
+const THEMES={
+"Banter era":{
+"Arsenal 2019/20":"Leno|G|83;Bellerín|D|78;David Luiz|D|77;Sokratis|D|75;Tierney|D|80;Xhaka|M|80;Torreira|M|78;Özil|M|81;Pépé|A|79;Lacazette|A|82;Aubameyang|A|89;Saka|A|79;Martinelli|A|76",
+"AC Milan 2014/15":"Diego López|G|80;Abate|D|76;Mexès|D|76;Alex|D|77;De Sciglio|D|77;De Jong|M|80;Montolivo|M|78;Bonaventura|M|81;Honda|M|79;El Shaarawy|A|80;Ménez|A|83;Torres|A|76",
+"Chelsea 2022/23":"Kepa|G|80;Reece James|D|84;Thiago Silva|D|85;Koulibaly|D|81;Chilwell|D|81;Enzo Fernández|M|83;Kovačić|M|82;Kanté|M|84;Havertz|A|81;Sterling|A|82;João Félix|A|81;Mudryk|A|75",
+"Leicester 2022/23":"Ward|G|70;Ricardo Pereira|D|78;Söyüncü|D|76;Faes|D|75;Castagne|D|78;Tielemans|M|81;Maddison|M|85;Ndidi|M|79;Barnes|A|81;Vardy|A|80;Iheanacho|A|77;Daka|A|74",
+"Monaco 2018/19":"Subašić|G|79;Sidibé|D|77;Glik|D|80;Jemerson|D|76;Ballo-Touré|D|72;Fàbregas|M|81;Golovin|M|78;Tielemans|M|79;Rony Lopes|A|76;Falcao|A|83;Gelson Martins|A|78",
+"Dortmund 2014/15":"Weidenfeller|G|81;Piszczek|D|81;Hummels|D|87;Subotić|D|79;Schmelzer|D|78;Gündoğan|M|84;Bender|M|79;Kagawa|M|80;Mkhitaryan|M|82;Reus|A|88;Aubameyang|A|84;Immobile|A|78",
+"Newcastle 2015/16":"Elliot|G|74;Janmaat|D|77;Coloccini|D|76;Mbemba|D|75;Dummett|D|73;Sissoko|M|79;Wijnaldum|M|81;Shelvey|M|77;Townsend|A|77;Pérez|A|76;Mitrović|A|77",
+"Liverpool 2011/12":"Reina|G|84;Glen Johnson|D|81;Agger|D|83;Škrtel|D|82;José Enrique|D|78;Gerrard|M|87;Lucas Leiva|M|81;Henderson|M|77;Downing|M|76;Suárez|A|89;Bellamy|A|80;Carroll|A|76",
+"Inter 2012/13":"Handanović|G|85;Zanetti|D|81;Samuel|D|80;Ranocchia|D|78;Juan Jesus|D|76;Guarín|M|81;Cambiasso|M|80;Kovačić|M|76;Cassano|A|81;Palacio|A|83;Milito|A|82",
+"Tottenham 2024/25":"Vicario|G|82;Pedro Porro|D|82;Romero|D|85;Van de Ven|D|83;Udogie|D|80;Kulusevski|M|83;Maddison|M|83;Bissouma|M|78;Son|A|84;Solanke|A|81;Brennan Johnson|A|80",
+"Man United 2013/14":"De Gea|G|85;Rafael|D|78;Ferdinand|D|80;Vidić|D|82;Evra|D|81;Carrick|M|82;Fellaini|M|79;Mata|M|83;Januzaj|M|76;Rooney|A|87;Van Persie|A|87;Welbeck|A|79"},
+"Invincible sides":{
+"Arsenal 2003/04":"Lehmann|G|84;Lauren|D|82;Campbell|D|87;Touré|D|83;Ashley Cole|D|86;Vieira|M|90;Gilberto|M|83;Pirès|M|87;Ljungberg|M|84;Henry|A|95;Bergkamp|A|89;Reyes|A|80",
+"Man United 1998/99":"Schmeichel|G|91;Gary Neville|D|83;Stam|D|89;Johnsen|D|80;Irwin|D|84;Keane|M|90;Scholes|M|88;Beckham|M|89;Giggs|M|88;Yorke|A|86;Cole|A|85;Solskjær|A|83",
+"Barcelona 2008/09":"Valdés|G|83;Dani Alves|D|87;Puyol|D|89;Piqué|D|85;Abidal|D|83;Xavi|M|92;Iniesta|M|91;Busquets|M|82;Messi|A|95;Eto'o|A|90;Henry|A|87",
+"Chelsea 2004/05":"Čech|G|91;Paulo Ferreira|D|81;Terry|D|90;Carvalho|D|86;Gallas|D|85;Makélélé|M|88;Lampard|M|91;Tiago|M|80;Robben|A|87;Drogba|A|85;Duff|A|84",
+"Man City 2017/18":"Ederson|G|86;Walker|D|85;Kompany|D|84;Otamendi|D|83;Delph|D|77;De Bruyne|M|92;David Silva|M|89;Fernandinho|M|86;Sterling|A|86;Agüero|A|90;Sané|A|85",
+"Liverpool 2019/20":"Alisson|G|90;Alexander-Arnold|D|87;Van Dijk|D|92;Gomez|D|82;Robertson|D|87;Fabinho|M|86;Henderson|M|85;Wijnaldum|M|83;Salah|A|91;Mané|A|91;Firmino|A|86",
+"Real Madrid 2016/17":"Navas|G|85;Carvajal|D|85;Ramos|D|90;Varane|D|85;Marcelo|D|87;Casemiro|M|86;Modrić|M|90;Kroos|M|89;Ronaldo|A|95;Benzema|A|86;Bale|A|87",
+"Bayern 2012/13":"Neuer|G|89;Lahm|D|89;Boateng|D|84;Dante|D|83;Alaba|D|84;Schweinsteiger|M|89;Javi Martínez|M|84;Müller|M|87;Ribéry|A|91;Robben|A|89;Mandžukić|A|83",
+"Inter 2009/10":"Júlio César|G|88;Maicon|D|88;Lúcio|D|87;Samuel|D|86;Chivu|D|80;Cambiasso|M|86;Zanetti|M|86;Sneijder|M|90;Eto'o|A|88;Milito|A|88;Pandev|A|80",
+"Juventus 2011/12":"Buffon|G|89;Lichtsteiner|D|81;Barzagli|D|85;Bonucci|D|82;Chiellini|D|86;Pirlo|M|90;Vidal|M|85;Marchisio|M|84;Vučinić|A|82;Matri|A|79;Del Piero|A|82",
+"AC Milan 2006/07":"Dida|G|83;Cafu|D|84;Nesta|D|89;Maldini|D|89;Jankulovski|D|80;Gattuso|M|85;Seedorf|M|86;Pirlo|M|89;Kaká|A|93;Inzaghi|A|84;Gilardino|A|81"},
+"Cult heroes":{
+"Bolton 2003/04":"Jääskeläinen|G|80;Hunt|D|72;N'Gotty|D|74;Ben Haim|D|74;Gardner|D|70;Okocha|M|85;Campo|M|80;Nolan|M|80;Djorkaeff|A|81;Davies|A|77;Pedersen|A|76",
+"Blackpool 2010/11":"Gilks|G|72;Eardley|D|70;Evatt|D|70;Cathcart|D|71;Crainey|D|70;Adam|M|80;Vaughan|M|74;Grandin|M|70;Taylor-Fletcher|A|72;DJ Campbell|A|75;Varney|A|70",
+"Stoke 2008/09":"Sørensen|G|78;Wilkinson|D|70;Shawcross|D|76;Faye|D|75;Higginbotham|D|72;Delap|M|75;Whelan|M|74;Etherington|M|76;Fuller|A|77;Beattie|A|76;Sidibé|A|70",
+"Portsmouth 2007/08":"James|G|83;Glen Johnson|D|80;Campbell|D|82;Distin|D|80;Hreidarsson|D|76;Diarra|M|82;Muntari|M|79;Kranjčar|M|80;Defoe|A|82;Kanu|A|77;Utaka|A|75",
+"Wigan 2012/13":"Al-Habsi|G|77;Boyce|D|73;Caldwell|D|73;Alcaraz|D|74;Figueroa|D|73;McCarthy|M|78;McArthur|M|76;Maloney|M|77;Koné|A|78;Di Santo|A|74;McManaman|A|74",
+"Swansea 2012/13":"Vorm|G|79;Rangel|D|74;Chico|D|75;Williams|D|80;Ben Davies|D|75;Britton|M|76;Ki|M|78;De Guzmán|M|77;Michu|A|83;Dyer|A|76;Routledge|A|75",
+"Fulham 2009/10":"Schwarzer|G|81;Baird|D|73;Hangeland|D|81;Hughes|D|76;Konchesky|D|75;Murphy|M|79;Etuhu|M|74;Duff|M|80;Dempsey|A|80;Zamora|A|80;Gera|A|77",
+"Hull 2008/09":"Myhill|G|75;Ricketts|D|70;Turner|D|76;Zayatte|D|72;Dawson|D|72;Geovanni|M|79;Boateng|M|74;Ashbee|M|71;King|A|74;Cousin|A|72;Windass|A|70",
+"West Ham 2006/07":"Green|G|78;Neill|D|75;Ferdinand|D|77;Upson|D|76;McCartney|D|73;Noble|M|74;Benayoun|M|80;Mullins|M|72;Tevez|A|85;Zamora|A|75;Harewood|A|74",
+"Middlesbrough 2005/06":"Schwarzer|G|81;Parnaby|D|70;Southgate|D|79;Riggott|D|74;Queudrue|D|75;Mendieta|M|79;Boateng|M|78;Downing|M|78;Viduka|A|81;Yakubu|A|81;Hasselbaink|A|80",
+"Burnley 2017/18":"Pope|G|81;Lowton|D|74;Tarkowski|D|80;Mee|D|78;Ward|D|73;Defour|M|77;Cork|M|76;Brady|M|74;Wood|A|78;Barnes|A|76;Vydra|A|73"}};
+
+const SLOTS=["G","D","D","D","D","M","M","M","A","A","A"],BOOST={"Invincible sides":6,"Cult heroes":-5},POS={G:"Keeper",D:"Defender",M:"Midfielder",A:"Attacker"};
+const CLUBS=[["Arsenal",85],["Man City",85],["Liverpool",83],["Chelsea",81],["Aston Villa",80],["Newcastle",79],["Man United",79],["Tottenham",78],["Brighton",77],["Forest",76],["Bournemouth",76],["Brentford",75],["Crystal Palace",76],["Everton",75],["Fulham",75],["West Ham",74],["Wolves",72],["Leeds",72]];
+const EURO=[["Real Madrid",86],["Barcelona",85],["Bayern",86],["PSG",86],["Inter",83],["Atlético",82],["Dortmund",80],["Napoli",81],["Juventus",79],["Benfica",78],["Porto",77],["Ajax",75],["Celtic",73],["Club Brugge",74]];
+const MINOR=["Plymouth","Wrexham","Stockport","Reading","Luton","Hull","Derby","Barnsley","Wigan","Bolton","Oxford","Exeter"];
+let S=null,me=0,mode=null,peer=null,conn=null,code="",note="",pending=null,week=0,timer=null,seenHalf="";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const squad=(theme,name)=>THEMES[theme][name].split(";").map(x=>{const[n,p,r]=x.split("|");return{n,p,r:+r,from:name}});
+
+/* ---------- rules (run on the host only) ---------- */
+function newGame(theme,names){
+  return{theme,names,phase:"draft",rounds:shuffle(Object.keys(THEMES[theme])).slice(0,11),pick:0,teams:[[],[]],ready:[false,false]};
+}
+const turnOf=s=>{const r=Math.floor(s.pick/2);return(r+s.pick)%2};
+const roundOf=s=>s.rounds[Math.floor(s.pick/2)];
+const taken=(s,n)=>s.teams.some(t=>t.some(p=>p.n===n));
+const openSlots=(s,seat)=>SLOTS.map((x,i)=>i).filter(i=>!s.teams[seat].some(p=>p.slot===i));
+const eff=p=>{const want=SLOTS[p.slot];return p.p===want?p.r:p.r-(want==="G"||p.p==="G"?30:8)};
+function strength(team){
+  const avg=g=>{const l=team.filter(p=>SLOTS[p.slot]===g);return l.reduce((a,p)=>a+eff(p),0)/l.length};
+  return{att:avg("A")*.7+avg("M")*.3,def:avg("D")*.5+avg("G")*.25+avg("M")*.25};
+}
+function pois(l){let L=Math.exp(-l),k=0,p=1;do{k++;p*=Math.random()}while(p>L);return k-1}
+function match(a,b,homeAdv){return[pois(1.35*Math.exp((a.att-b.def)/17)*(homeAdv?1.12:1)),pois(1.35*Math.exp((b.att-a.def)/17))]}
+function clubs(s){
+  return[0,1].map(i=>({n:s.names[i]+" FC",seat:i})).concat(CLUBS.map(([n,r])=>side(s,n,r)));
+}
+const side=(s,n,r)=>({n,att:r+(BOOST[s.theme]||0),def:r+(BOOST[s.theme]||0)});
+const str=(s,c)=>c.seat!==undefined?strength(s.teams[c.seat]):c;
+function weighted(list,w){let t=list.reduce((a,p)=>a+w(p),0),x=Math.random()*t;for(const p of list){x-=w(p);if(x<=0)return p}return list[0]}
+function credit(s,seat,goals,against){
+  const team=s.teams[seat],names=[];
+  for(const p of team){const k=seat+p.n;s.stats[k]=s.stats[k]||{n:p.n,seat,g:0,a:0,cs:0,apps:0};s.stats[k].apps++;if(SLOTS[p.slot]==="G"&&!against)s.stats[k].cs++}
+  for(let i=0;i<goals;i++){
+    const sc=weighted(team,p=>({A:10,M:4,D:1,G:.01}[SLOTS[p.slot]])*Math.pow(eff(p)/80,6));
+    s.stats[seat+sc.n].g++;names.push(sc.n);
+    if(Math.random()<.75){const as=weighted(team.filter(p=>p!==sc),p=>({A:5,M:8,D:3,G:.2}[SLOTS[p.slot]]));s.stats[seat+as.n].a++}
+  }
+  return names;
+}
+function fixtures(n){
+  const ids=[...Array(n).keys()],out=[];
+  for(let r=0;r<n-1;r++){const w=[];for(let i=0;i<n/2;i++){let a=ids[i],b=ids[n-1-i];w.push(r%2?[b,a]:[a,b])}out.push(w);ids.splice(1,0,ids.pop())}
+  return out.concat(out.map(w=>w.map(([a,b])=>[b,a])));
+}
+function playWeeks(s,from,to){
+  const C=clubs(s);
+  for(let w=from;w<to;w++){
+    const mine=[];
+    for(const[h,a]of s.fix[w]){
+      const[x,y]=match(str(s,C[h]),str(s,C[a]),true);
+      for(const[i,f,g]of[[h,x,y],[a,y,x]]){const t=s.table[i];t.p++;t.gf+=f;t.ga+=g;t.pts+=f>g?3:f===g?1:0;t[f>g?"w":f===g?"d":"l"]++}
+      const sc=[];
+      if(C[h].seat!==undefined)sc.push(...credit(s,C[h].seat,x,y));
+      if(C[a].seat!==undefined)sc.push(...credit(s,C[a].seat,y,x));
+      if(C[h].seat!==undefined||C[a].seat!==undefined)mine.push({h:C[h].n,a:C[a].n,x,y,sc});
+    }
+    s.log.push({mine,top:sorted(s).slice(0,20)});
+  }
+}
+const sorted=s=>s.table.map(t=>({...t})).sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf);
+function startSeason(s){
+  const C=clubs(s);s.fix=fixtures(20);
+  const order=shuffle([...Array(20).keys()]);s.fix=s.fix.map(w=>w.map(([a,b])=>[order[a],order[b]]));
+  s.table=C.map(c=>({n:c.n,seat:c.seat,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));s.stats={};s.log=[];
+  playWeeks(s,0,19);
+  s.phase="window";
+  const pool=shuffle(Object.keys(THEMES[s.theme]).flatMap(t=>squad(s.theme,t)).filter(p=>!taken(s,p.n)));
+  const seen=new Set,uniq=pool.filter(p=>!seen.has(p.n)&&seen.add(p.n));
+  s.offers=[uniq.slice(0,4),uniq.slice(4,8)];s.swaps=[null,null];
+}
+function cup(s,name,others){
+  let field=shuffle([0,1].map(i=>({n:s.names[i]+" FC",seat:i})).concat(others));
+  const labels={32:"Round of 32",16:"Round of 16",8:"Quarter-final",4:"Semi-final",2:"Final"},lines=[],reach=["",""];
+  while(field.length>1){
+    const next=[],label=labels[field.length];
+    for(let i=0;i<field.length;i+=2){
+      const a=field[i],b=field[i+1];let[x,y]=match(str(s,a),str(s,b)),pens="";
+      if(a.seat!==undefined)credit(s,a.seat,x,y);
+      if(b.seat!==undefined)credit(s,b.seat,y,x);
+      let win=x>y?a:b;
+      if(x===y){win=Math.random()<.5?a:b;pens=` (${win.n} on penalties)`}
+      next.push(win);
+      for(const c of[a,b])if(c.seat!==undefined)reach[c.seat]=label;
+      if(a.seat!==undefined||b.seat!==undefined||field.length===2)lines.push(`${label}: ${a.n} ${x}-${y} ${b.n}${pens}`);
+    }
+    field=next;
+  }
+  return{name,winner:field[0].n,seat:field[0].seat,lines,reach};
+}
+function finishSeason(s){
+  playWeeks(s,19,38);
+  const low=MINOR.map(n=>side(s,n,66));
+  s.cups=[cup(s,"FA Cup",CLUBS.map(([n,r])=>side(s,n,r)).concat(low)),cup(s,"Champions League",EURO.map(([n,r])=>side(s,n,r)))];
+  const[x,y]=match(strength(s.teams[0]),strength(s.teams[1]));
+  s.final={x,y,win:x>y?0:y>x?1:rnd(2),pens:x===y};
+  s.phase="done";
+}
+function apply(s,seat,a){
+  if(a.t==="pick"&&s.phase==="draft"&&turnOf(s)===seat){
+    const p=squad(s.theme,roundOf(s)).find(p=>p.n===a.n);
+    if(!p||taken(s,p.n)||!openSlots(s,seat).includes(a.slot))return;
+    s.teams[seat].push({...p,slot:a.slot});s.pick++;
+    if(s.pick===22)s.phase="teams";
+  }else if(a.t==="ready"&&s.phase==="teams"){
+    s.ready[seat]=true;if(s.ready[0]&&s.ready[1])startSeason(s);
+  }else if(a.t==="swap"&&s.phase==="window"&&s.swaps[seat]===null){
+    if(a.n===null)s.swaps[seat]="Kept the same team";
+    else{
+      const inn=s.offers[seat].find(p=>p.n===a.n),i=s.teams[seat].findIndex(p=>p.slot===a.slot);
+      if(!inn||i<0)return;
+      s.swaps[seat]=`${inn.n} in, ${s.teams[seat][i].n} out`;s.teams[seat][i]={...inn,slot:a.slot};
+    }
+    if(s.swaps[0]!==null&&s.swaps[1]!==null)finishSeason(s);
+  }
+}
+
+/* ---------- connection ---------- */
+const save=()=>{try{if(mode==="host")localStorage.setItem("draftnight",JSON.stringify({code,S}))}catch(e){}};
+const sync=()=>{save();if(conn&&conn.open)conn.send({S});render()};
+function act(a){
+  if(mode==="guest"){if(conn&&conn.open)conn.send({a});return}
+  apply(S,mode==="local"?a.seat:0,a);sync();
+}
+const myName=()=>($("name")&&$("name").value.trim().slice(0,16))||"";
+function online(){if(window.Peer)return true;note="The connection library didn't load. Check your internet or ad blocker.";render();return false}
+function host(theme,name,resume){
+  if(!online())return;
+  mode="host";me=0;code=resume?resume.code:Array.from({length:5},()=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[rnd(31)]).join("");
+  S=resume?resume.S:{phase:"lobby",theme,names:[name,""]};note="";
+  peer=new Peer("draftnight-"+code);
+  peer.on("connection",c=>{
+    c.on("data",d=>{
+      if(c!==conn){
+        if(!d||typeof d.hello!=="string"||(conn&&conn.open))return;
+        conn=c;
+        if(S.phase==="lobby")S=newGame(S.theme,[S.names[0],d.hello.slice(0,16)||"Friend"]);
+        sync();
+      }else if(d&&d.a)apply(S,1,d.a),sync();
+    });
+    c.on("close",()=>{if(c===conn){conn=null;note="Your friend disconnected. They can rejoin with the same code.";render()}});
+  });
+  peer.on("error",e=>{note="Connection problem: "+e.type;render()});
+  save();render();
+}
+function join(c,name){
+  if(!online())return;
+  mode="guest";me=1;code=c;note="Connecting…";render();
+  peer=new Peer();
+  peer.on("open",()=>{
+    conn=peer.connect("draftnight-"+code,{reliable:true});
+    conn.on("open",()=>conn.send({hello:name}));
+    conn.on("data",d=>{S=d.S;note="";render()});
+    conn.on("close",()=>{note="Lost the host. Refresh and join again with the same code.";render()});
+  });
+  peer.on("error",e=>{mode=null;note=e.type==="peer-unavailable"?"No room with that code. Check it with your friend.":"Connection problem: "+e.type;render()});
+}
+
+/* ---------- screens ---------- */
+const who=i=>`<span class="p${i}">${esc(S.names[i])} FC</span>`;
+function teamCard(i){
+  return`<div class="card"><h2>${who(i)}</h2><table>${SLOTS.map((x,k)=>{const p=S.teams[i].find(p=>p.slot===k);
+    return`<tr><td class="mut">${x}</td><td>${p?esc(p.n)+(p.p!==x?" <span class='mut'>(out of position)</span>":""):"–"}</td><td class="mut">${p?esc(p.from):""}</td><td>${p?eff(p):""}</td></tr>`}).join("")}</table></div>`;
+}
+const seats=()=>mode==="local"?[0,1]:[me];
+function render(){
+  const app=$("app");let h=note?`<div class="card">${esc(note)}</div>`:"";
+  if(!S){
+    if(!mode){
+      let old=null;try{old=JSON.parse(localStorage.getItem("draftnight"))}catch(e){}
+      h+=`<div class="card"><p>Draft an XI each, then play a whole season against each other.</p>
+      <input id="name" placeholder="Your name" maxlength="16"> <select id="theme">${Object.keys(THEMES).map(t=>`<option>${t}</option>`).join("")}</select></div>
+      <div class="card"><button class="go" id="create">Create a room</button> <button id="local">Play on one screen</button>${old&&old.S?` <button id="resume">Resume room ${esc(old.code)}</button>`:""}</div>
+      <div class="card"><input id="code" placeholder="Room code" maxlength="5"> <button id="join">Join a friend</button></div>`;
+      app.innerHTML=h;
+      $("create").onclick=()=>host($("theme").value,myName()||"Player 1");
+      $("local").onclick=()=>{mode="local";S=newGame($("theme").value,[myName()||"Player 1","Player 2"]);note="";render()};
+      if($("resume"))$("resume").onclick=()=>host(null,null,old);
+      $("join").onclick=()=>{const c=$("code").value.trim().toUpperCase();if(c)join(c,myName()||"Friend")};
+      return;
+    }
+    app.innerHTML=h;return;
+  }
+  if(mode==="host"&&!(conn&&conn.open))h+=`<div class="card">Send your friend this page and the code:<div class="code">${code}</div>Waiting for them to join…</div>`;
+  if(S.phase==="draft"){
+    const t=turnOf(S),r=roundOf(S),mine=seats().includes(t);
+    h+=`<div class="card"><div class="mut">Round ${Math.floor(S.pick/2)+1} of 11 · ${esc(S.theme)}</div><h2>${esc(r)}</h2><p>${who(t)} to pick${mine?"":". Waiting…"}</p>`;
+    if(pending)h+=`<p>${esc(pending.n)} is a ${POS[pending.p].toLowerCase()} and that position is full. Play them where?</p>${openSlots(S,t).map(k=>SLOTS[k]).filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<button data-pos="${x}">${POS[x]}</button>`).join(" ")} <button data-pos="">Cancel</button>`;
+    else h+=`<div class="players">${squad(S.theme,r).map((p,i)=>`<button data-i="${i}" ${!mine||taken(S,p.n)?"disabled":""}><b>${esc(p.n)}</b><br><span class="mut">${POS[p.p]} · ${p.r}</span></button>`).join("")}</div>`;
+    h+=`</div><div class="cols">${teamCard(0)}${teamCard(1)}</div>`;
+  }else if(S.phase==="teams"){
+    h+=`<div class="cols">${teamCard(0)}${teamCard(1)}</div><div class="card">${seats().map(i=>`<button class="go" data-ready="${i}" ${S.ready[i]?"disabled":""}>${esc(S.names[i])}: ${S.ready[i]?"ready":"start the season"}</button>`).join(" ")}</div>`;
+  }else if(S.phase==="window"){
+    const running=animate(0,19);
+    h+=running!==null?running:`<div class="card"><h2>January window</h2><p>Halfway. Swap one player, or stick.</p></div>`+[0,1].map(i=>{
+      if(S.swaps[i]!==null)return`<div class="card">${who(i)}: done</div>`;
+      if(!seats().includes(i))return`<div class="card">${who(i)} is deciding…</div>`;
+      return`<div class="card">${who(i)}<p><select id="in${i}">${S.offers[i].map(p=>`<option value="${esc(p.n)}">Sign ${esc(p.n)} (${p.p}, ${p.r}, ${esc(p.from)})</option>`).join("")}</select>
+      <select id="out${i}">${S.teams[i].slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${p.slot}">Drop ${esc(p.n)} (${SLOTS[p.slot]}, ${eff(p)})</option>`).join("")}</select></p>
+      <button class="go" data-swap="${i}">Make the swap</button> <button data-keep="${i}">Keep my team</button></div>`}).join("")+tableHtml(S.log[18].top);
+  }else if(S.phase==="done"){
+    const running=animate(19,38);
+    h+=running!==null?running:results();
+  }
+  app.innerHTML=h;
+  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{
+    const t=turnOf(S),p=squad(S.theme,roundOf(S))[+b.dataset.i],slot=openSlots(S,t).find(k=>SLOTS[k]===p.p);
+    if(slot===undefined){pending=p;render()}else act({t:"pick",n:p.n,slot,seat:t});
+  });
+  app.querySelectorAll("[data-pos]").forEach(b=>b.onclick=()=>{
+    const t=turnOf(S),p=pending,x=b.dataset.pos;pending=null;
+    if(x)act({t:"pick",n:p.n,slot:openSlots(S,t).find(k=>SLOTS[k]===x),seat:t});else render();
+  });
+  app.querySelectorAll("[data-ready]").forEach(b=>b.onclick=()=>act({t:"ready",seat:+b.dataset.ready}));
+  app.querySelectorAll("[data-swap]").forEach(b=>b.onclick=()=>{const i=+b.dataset.swap;act({t:"swap",seat:i,n:$("in"+i).value,slot:+$("out"+i).value})});
+  app.querySelectorAll("[data-keep]").forEach(b=>b.onclick=()=>act({t:"swap",seat:+b.dataset.keep,n:null}));
+  if($("skip"))$("skip").onclick=()=>{week=99;clearTimeout(timer);timer=null;render()};
+  if($("again"))$("again").onclick=()=>{S=newGame($("next").value,S.names);seenHalf="";sync()};
+}
+/* week-by-week replay, run separately on each device */
+function animate(from,to){
+  const key=S.rounds.join()+from;
+  if(seenHalf!==key){seenHalf=key;week=from;clearTimeout(timer);timer=null}
+  if(week>=to)return null;
+  const w=S.log[week];
+  if(!timer)timer=setTimeout(()=>{timer=null;week++;render()},900);
+  return`<div class="card"><h2>Matchweek ${week+1}</h2>${w.mine.map(m=>`<p><b>${esc(m.h)} ${m.x}-${m.y} ${esc(m.a)}</b><br><span class="mut">${m.sc.map(esc).join(", ")}</span></p>`).join("")}<button id="skip">Skip ahead</button></div>${tableHtml(w.top)}`;
+}
+const tableHtml=t=>`<div class="card"><table><tr><th>#</th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${t.map((c,i)=>`<tr class="${c.seat!==undefined?"p"+c.seat:""}"><td>${i+1}</td><td>${esc(c.n)}</td><td>${c.p}</td><td>${c.w}</td><td>${c.d}</td><td>${c.l}</td><td>${c.gf-c.ga}</td><td>${c.pts}</td></tr>`).join("")}</table></div>`;
+function results(){
+  const t=S.log[37].top,st=Object.values(S.stats);
+  const top=(k,label)=>`<div class="card"><h2>${label}</h2><table>${st.slice().sort((a,b)=>b[k]-a[k]).filter(p=>p[k]>0).slice(0,5).map(p=>`<tr class="p${p.seat}"><td>${esc(p.n)}</td><td>${p[k]}</td></tr>`).join("")}</table></div>`;
+  const place=i=>t.findIndex(c=>c.seat===i)+1;
+  return`<div class="card"><h2>${esc(t[0].n)} win the league</h2>${[0,1].map(i=>`<p>${who(i)}: ${place(i)}${[,"st","nd","rd"][place(i)]||"th"} · ${esc(S.swaps[i])}</p>`).join("")}</div>
+  <div class="cols">${S.cups.map(c=>`<div class="card"><h2>${c.name}: ${esc(c.winner)}</h2>${c.lines.map(l=>`<div>${esc(l)}</div>`).join("")}</div>`).join("")}</div>
+  <div class="card"><h2>Head-to-head final</h2><p>${who(0)} ${S.final.x}-${S.final.y} ${who(1)}${S.final.pens?" (penalties)":""}. ${who(S.final.win)} take it.</p></div>
+  <div class="cols">${top("g","Goals (all competitions)")}${top("a","Assists")}${top("cs","Clean sheets")}</div>${tableHtml(t)}
+  <div class="cols">${teamCard(0)}${teamCard(1)}</div>
+  <div class="card">${mode==="guest"?"The host can start another draft.":`<select id="next">${Object.keys(THEMES).map(n=>`<option ${n===S.theme?"selected":""}>${n}</option>`).join("")}</select> <button class="go" id="again">Draft again</button>`}</div>`;
+}
+render();
+
+</script></body></html>
