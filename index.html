@@ -12,8 +12,8 @@ button.go{background:var(--a);color:#1b1b00;font-weight:700}
 .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.players button{text-align:left}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:3px 5px;text-align:left;border-bottom:1px solid var(--line)}
 .p0{color:var(--p0);font-weight:700}.p1{color:var(--p1);font-weight:700}.mut{color:var(--mut)}.code{font-size:32px;letter-spacing:6px;color:var(--a)}
-.pitch{background:repeating-linear-gradient(#1f6b39 0 40px,#1c6134 40px 80px);border-radius:8px;padding:8px 2px;margin-top:6px}.row{display:flex;justify-content:space-evenly;margin:8px 0;min-height:66px}.man{width:19%;text-align:center;font-size:12px;line-height:1.2;overflow-wrap:anywhere}.man svg{display:block;margin:auto}.empty{align-self:center;opacity:.5}
-</style></head><body><main><h1>Draft Night <small class="mut">v8</small></h1><div id="app"></div></main>
+.pitch{background:repeating-linear-gradient(#1f6b39 0 40px,#1c6134 40px 80px);border-radius:8px;padding:8px 2px;margin-top:6px}.row{display:flex;justify-content:space-evenly;margin:8px 0;min-height:66px}.man{width:19%;text-align:center;font-size:12px;line-height:1.2;overflow-wrap:anywhere}.man svg{display:block;margin:auto}.empty{align-self:center;opacity:.5}[data-man]{cursor:pointer;border-radius:6px}.man.on{outline:2px solid var(--a);background:#0005}
+</style></head><body><main><h1>Draft Night <small class="mut">v11</small></h1><div id="app"></div></main>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 /* SQUADS: "Name|position|rating". G=keeper D=defender M=midfielder A=attacker.
@@ -176,7 +176,7 @@ const BOOST={"Invincible sides":6,"Cult heroes":-5},POS={G:"Keeper",D:"Defender"
 const CLUBS=[["Arsenal",85],["Man City",85],["Liverpool",83],["Chelsea",81],["Aston Villa",80],["Newcastle",79],["Man United",79],["Tottenham",78],["Brighton",77],["Forest",76],["Bournemouth",76],["Brentford",75],["Crystal Palace",76],["Everton",75],["Fulham",75],["West Ham",74],["Wolves",72],["Leeds",72]];
 const EURO=[["Real Madrid",86],["Barcelona",85],["Bayern",86],["PSG",86],["Inter",83],["Atlético",82],["Dortmund",80],["Napoli",81],["Juventus",79],["Benfica",78],["Porto",77],["Ajax",75],["Celtic",73],["Club Brugge",74]];
 const MINOR=["Plymouth","Wrexham","Stockport","Reading","Luton","Hull","Derby","Barnsley","Wigan","Bolton","Oxford","Exeter"];
-let S=null,me=0,mode=null,peer=null,conn=null,code="",note="",pending=null,live=false,week=0,timer=null,seenHalf="";
+let S=null,me=0,mode=null,peer=null,conn=null,code="",note="",pending=null,held1=null,live=false,week=0,timer=null,seenHalf="";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rnd=n=>Math.floor(Math.random()*n);
@@ -221,8 +221,11 @@ const chosen=id=>$(id).value==="custom"?$(id+"-league").value+" · "+$(id+"-era"
 
 /* ---------- formations, managers, shirts ---------- */
 // name: [defenders, midfielders, attackers, attack modifier, defence modifier]
-const FORMS={"4-3-3":[4,3,3,.5,0],"4-4-2":[4,4,2,0,0],"4-2-3-1":[4,5,1,-.5,1],"3-5-2":[3,5,2,.5,-.5],"3-4-3":[3,4,3,1.5,-1.5],"5-3-2":[5,3,2,-1,1.5]};
-const slotsFor=f=>{const[d,m,a]=FORMS[f];return["G",...Array(d).fill("D"),...Array(m).fill("M"),...Array(a).fill("A")]};
+const FORMS={"4-3-3":[4,3,3,.5,0],"4-4-2":[4,4,2,0,0],"4-2-3-1":[4,2,1,-.5,1,3],"3-5-2":[3,5,2,.5,-.5],"3-4-3":[3,4,3,1.5,-1.5],"5-3-2":[5,3,2,-1,1.5]};
+const slotsFor=f=>{const[d,m,a,,,am=0]=FORMS[f];return["G",...Array(d).fill("D"),...Array.from({length:m},(_,i)=>m>=4&&(i===0||i===m-1)?"WM":"M"),...Array(am).fill("AM"),...Array(a).fill("A")]};
+// the three behind a lone striker take midfielders or wingers
+const natural=(p,pos)=>pos==="AM"||pos==="WM"?p.p==="M"||p.p==="A":p.p===pos;
+const inGroup=(p,g)=>p.as===g||((p.as==="AM"||p.as==="WM")&&(g==="M"||g==="A"));
 const slotsOf=(s,i)=>slotsFor(s.form[i]||"4-3-3");
 // [name, attack, defence, favourite formation]
 const BOSSES=[["Alex Ferguson",2.5,1.5,"4-4-2"],["Arsène Wenger",2.5,.5,"4-4-2"],["Pep Guardiola",3,1,"4-3-3"],["José Mourinho",.5,3,"4-2-3-1"],["Jürgen Klopp",2.5,1,"4-3-3"],
@@ -257,10 +260,10 @@ const turnOf=s=>{const r=Math.floor(s.pick/2);return(r+s.pick)%2};
 const roundOf=s=>s.rounds[Math.floor(s.pick/2)];
 const taken=(s,n)=>s.teams.some(t=>t.some(p=>p.n===n));
 const openSlots=(s,seat)=>slotsOf(s,seat).map((x,i)=>i).filter(i=>!s.teams[seat].some(p=>p.slot===i));
-const eff=p=>{const want=p.as;return p.p===want?p.r:p.r-(want==="G"||p.p==="G"?30:8)};
+const eff=p=>{const want=p.as;if(natural(p,want))return p.r;return p.p===want?p.r:p.r-(want==="G"||p.p==="G"?30:8)};
 function strength(s,i){
   const team=s.teams[i],f=FORMS[s.form[i]],m=boss(s.mgr[i]),fit=m[3]===s.form[i]?1:0;
-  const avg=g=>{const l=team.filter(p=>p.as===g);return l.reduce((a,p)=>a+eff(p),0)/l.length};
+  const avg=g=>{const l=team.filter(p=>inGroup(p,g));return l.reduce((a,p)=>a+eff(p),0)/l.length};
   return{att:avg("A")*.7+avg("M")*.3+f[3]+m[1]+fit-1,def:avg("D")*.5+avg("G")*.25+avg("M")*.25+f[4]+m[2]+fit-1};
 }
 function pois(l){let L=Math.exp(-l),k=0,p=1;do{k++;p*=Math.random()}while(p>L);return k-1}
@@ -275,9 +278,9 @@ function credit(s,seat,goals,against){
   const team=s.teams[seat],names=[];
   for(const p of team){const k=seat+p.n;s.stats[k]=s.stats[k]||{n:p.n,seat,g:0,a:0,cs:0,apps:0};s.stats[k].apps++;if(p.as==="G"&&!against)s.stats[k].cs++}
   for(let i=0;i<goals;i++){
-    const sc=weighted(team,p=>({A:10,M:4,D:1,G:.01}[p.as])*Math.pow(eff(p)/80,6));
+    const sc=weighted(team,p=>({A:10,AM:7,WM:6,M:4,D:1,G:.01}[p.as])*Math.pow(eff(p)/80,6));
     s.stats[seat+sc.n].g++;names.push(sc.n);
-    if(Math.random()<.75){const as=weighted(team.filter(p=>p!==sc),p=>({A:5,M:8,D:3,G:.2}[p.as]));s.stats[seat+as.n].a++}
+    if(Math.random()<.75){const as=weighted(team.filter(p=>p!==sc),p=>({A:5,AM:8,WM:8,M:7,D:3,G:.2}[p.as]));s.stats[seat+as.n].a++}
   }
   return names;
 }
@@ -349,6 +352,12 @@ function apply(s,seat,a){
     if(!p||taken(s,p.n)||!openSlots(s,seat).includes(a.slot)||!allowed(p,slotsOf(s,seat)[a.slot]))return;
     s.teams[seat].push({...p,slot:a.slot,as:slotsOf(s,seat)[a.slot]});s.pick++;
     if(s.pick===22)s.phase="teams";
+  }else if(a.t==="move"&&["draft","teams","window"].includes(s.phase)){
+    // swap two places in your own team (either may be empty)
+    const slots=slotsOf(s,seat),x=s.teams[seat].find(p=>p.slot===a.from),y=s.teams[seat].find(p=>p.slot===a.to);
+    if(!x||a.from===a.to||!slots[a.to]||!allowed(x,slots[a.to])||(y&&!allowed(y,slots[a.from])))return;
+    if(y){y.slot=a.from;y.as=slots[a.from]}
+    x.slot=a.to;x.as=slots[a.to];
   }else if(a.t==="ready"&&s.phase==="teams"){
     s.ready[seat]=true;if(s.ready[0]&&s.ready[1])startSeason(s);
   }else if(a.t==="swap"&&s.phase==="window"&&s.swaps[seat]===null){
@@ -407,11 +416,17 @@ function join(c,name){
 
 /* ---------- screens ---------- */
 const who=i=>`<span class="p${i}">${esc(S.names[i])} FC</span>`;
+const SIDES={D:{3:["CB","CB","CB"],4:["LB","CB","CB","RB"],5:["LWB","CB","CB","CB","RWB"]},M:{2:["DM","DM"],3:["CM","CM","CM"],4:["LM","CM","CM","RM"],5:["LM","CM","CM","CM","RM"]},AM:{3:["LW","CAM","RW"]},A:{1:["ST"],2:["ST","ST"],3:["LW","ST","RW"]},G:{1:["GK"]}};
+const line=x=>x==="WM"?"M":x;   // wide and central midfielders share a row
+const label=(i,k)=>{const slots=slotsOf(S,i),x=line(slots[k]),same=slots.map((v,j)=>line(v)===x?j:-1).filter(j=>j>=0);return SIDES[x][same.length][same.indexOf(k)]};
+const posName=(t,x)=>x==="WM"?"Wide midfield":x==="M"&&slotsOf(S,t).includes("WM")?"Central midfield":S.form[t]==="4-2-3-1"&&x!=="D"&&x!=="G"?{M:"Defensive mid",AM:"CAM or winger",A:"Striker"}[x]:POS[x];
 function teamCard(i){
   const slots=slotsOf(S,i);
-  const row=x=>`<div class="row">${slots.map((pos,k)=>{if(pos!==x)return"";const p=S.teams[i].find(p=>p.slot===k);
-    return p?`<div class="man" title="${esc(p.from)}">${shirt(p,40)}<div>${esc(p.n)}</div><small>${eff(p)}${p.p!==x?" ⚠":""}</small></div>`:`<div class="man empty">${x}</div>`}).join("")}</div>`;
-  return`<div class="card"><h2>${who(i)}</h2><div class="mut">${S.form[i]?esc(S.form[i])+" · "+esc(S.mgr[i]):"Choosing…"}</div><div class="pitch">${["A","M","D","G"].map(row).join("")}</div></div>`;
+  const row=x=>`<div class="row">${slots.map((pos,k)=>{if(line(pos)!==x)return"";const p=S.teams[i].find(p=>p.slot===k);
+    const can=seats().includes(i)&&["draft","teams","window"].includes(S.phase);
+    const attr=can?`data-man="${i}:${k}" role="button" tabindex="0"`:"",on=held1&&held1.seat===i&&held1.slot===k?" on":"";
+    return p?`<div class="man${on}" ${attr} title="${esc(p.from)}">${shirt(p,40)}<div>${esc(p.n)}</div><small>${label(i,k)} · ${eff(p)}${natural(p,pos)?"":" ⚠"}</small></div>`:`<div class="man empty" ${attr}>${label(i,k)}</div>`}).join("")}</div>`;
+  return`<div class="card"><h2>${who(i)}</h2><div class="mut">${S.form[i]?esc(S.form[i])+" · "+esc(S.mgr[i]):"Choosing…"}</div>${seats().includes(i)&&["draft","teams","window"].includes(S.phase)?'<div class="mut">Tap a player, then another spot, to swap them.</div>':""}<div class="pitch">${["A","AM","M","D","G"].filter(x=>slots.some(v=>line(v)===x)).map(row).join("")}</div></div>`;
 }
 const seats=()=>mode==="local"?[0,1]:[me];
 function render(){
@@ -447,7 +462,7 @@ function render(){
   }else if(S.phase==="draft"){
     const t=turnOf(S),r=roundOf(S),mine=seats().includes(t);
     h+=`<div class="card"><div class="mut">Round ${Math.floor(S.pick/2)+1} of 11 · ${esc(S.theme)}</div><h2>${esc(r)}</h2><p>${who(t)} to pick (${S.form[t]})${mine?"":". Waiting…"}</p>`;
-    if(pending)h+=`<p>${esc(pending.n)} is a ${POS[pending.p].toLowerCase()} and that position is full. Play them where?</p>${openSlots(S,t).map(k=>slotsOf(S,t)[k]).filter(x=>allowed(pending,x)).filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<button data-pos="${x}">${POS[x]}</button>`).join(" ")} <button data-pos="">Cancel</button>`;
+    if(pending)h+=`<p>Where should ${esc(pending.n)} (${POS[pending.p].toLowerCase()}) play?</p>${openSlots(S,t).map(k=>slotsOf(S,t)[k]).filter(x=>allowed(pending,x)).filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<button data-pos="${x}">${posName(t,x)}${natural(pending,x)?"":" (out of position)"}</button>`).join(" ")} <button data-pos="">Cancel</button>`;
     else h+=`<div class="players">${options(S,t).map((p,i)=>`<button data-i="${i}" ${!mine||!canPick(S,t,p)?"disabled":""}>${shirt({...p,from:p.from})} <b>${esc(p.n)}</b><br><span class="mut">${POS[p.p]} · ${p.r}</span></button>`).join("")}</div>`;
     h+=`</div><div class="cols">${teamCard(0)}${teamCard(1)}</div>`;
   }else if(S.phase==="teams"){
@@ -459,7 +474,7 @@ function render(){
       if(!seats().includes(i))return`<div class="card">${who(i)} is deciding…</div>`;
       return`<div class="card">${who(i)}<p><select id="in${i}">${S.offers[i].map(p=>`<option value="${esc(p.n)}">Sign ${esc(p.n)} (${p.p}, ${p.r}, ${esc(p.from)})</option>`).join("")}</select>
       <select id="out${i}">${S.teams[i].slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${p.slot}">Drop ${esc(p.n)} (${p.as}, ${eff(p)})</option>`).join("")}</select></p>
-      <button class="go" data-swap="${i}">Make the swap</button> <button data-keep="${i}">Keep my team</button></div>`}).join("")+tableHtml(S.log[18].top);
+      <button class="go" data-swap="${i}">Make the swap</button> <button data-keep="${i}">Keep my team</button></div>`}).join("")+`<div class="cols">${teamCard(0)}${teamCard(1)}</div>`+tableHtml(S.log[18].top);
   }else if(S.phase==="done"){
     const running=animate(19,38);
     h+=running!==null?running:results();
@@ -467,12 +482,19 @@ function render(){
   app.innerHTML=h;restore();
   if($("again"))wirePicker("next",["again"]);
   app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{
-    const t=turnOf(S),p=options(S,t)[+b.dataset.i],slot=openSlots(S,t).find(k=>slotsOf(S,t)[k]===p.p);
-    if(slot===undefined){pending=p;render()}else act({t:"pick",n:p.n,slot,seat:t});
+    const t=turnOf(S),p=options(S,t)[+b.dataset.i],fits=openSlots(S,t).filter(k=>natural(p,slotsOf(S,t)[k]));
+    // ask when there is a real choice (striker or wing) or no natural place left
+    if(new Set(fits.map(k=>slotsOf(S,t)[k])).size===1)act({t:"pick",n:p.n,slot:fits[0],seat:t});else{pending=p;render()}
   });
   app.querySelectorAll("[data-pos]").forEach(b=>b.onclick=()=>{
     const t=turnOf(S),p=pending,x=b.dataset.pos;pending=null;
     if(x)act({t:"pick",n:p.n,slot:openSlots(S,t).find(k=>slotsOf(S,t)[k]===x),seat:t});else render();
+  });
+  app.querySelectorAll("[data-man]").forEach(e=>e.onclick=e.onkeydown=ev=>{
+    if(ev.type==="keydown"&&ev.key!=="Enter")return;
+    const[seat,slot]=e.dataset.man.split(":").map(Number);
+    if(held1&&held1.seat===seat){const from=held1.slot;held1=null;if(from!==slot)act({t:"move",seat,from,to:slot});render()}
+    else if(S.teams[seat].some(p=>p.slot===slot)){held1={seat,slot};render()}
   });
   app.querySelectorAll("[data-setup]").forEach(b=>b.onclick=()=>{const i=+b.dataset.setup;act({t:"setup",seat:i,form:$("form"+i).value,mgr:$("mgr"+i).value})});
   app.querySelectorAll("[data-ready]").forEach(b=>b.onclick=()=>act({t:"ready",seat:+b.dataset.ready}));
